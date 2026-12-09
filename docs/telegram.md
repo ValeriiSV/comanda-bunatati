@@ -10,3 +10,8 @@
 - `/start`, `/help` și `/meniu` trimit meniul de client (catalog și starea comenzii) tuturor conversațiilor private în afară de chatul administratorului.
 - În `TELEGRAM_ADMIN_CHAT_ID` aceleași comenzi deschid meniul de administrare: Manager, Comenzi, Plăți, Ridicare și Finanțe. Linkurile Manager cer în continuare autentificare.
 - Rolul este stabilit de ID-ul chatului privat, nu de comanda tastată sau numele afișat. Mesajele de grup sunt ignorate.
+
+## Informații direct în Telegram
+- Colegii folosesc `/catalog`, `/catalog 2`, `/cauta caju`, `/program`, `/status CMD-A1B2C3`. Starea publicată nu include numele, telefonul, suma sau produsele comenzii.
+- Administratorul vede `/sumar` fără configurare Firebase suplimentară. Când accesul privat este activ, `/comenzi`, `/detalii CMD-A1B2C3`, `/plati`, `/ridicare` și `/finante` citesc runda activă. Nu modifică documente, nu trimit notificări automate și nu includ numere de telefon.
+- Pentru acces privat: creează în Firebase Authentication un utilizator separat Email/Password cu parolă aleatorie (nu folosi contul Manager). Adaugă în Firestore documentul privat `telegramAccess/reader` cu câmpul text `uid` egal cu UID-ul acelui utilizator. Publică regulile actualizate după verificarea diferențelor față de regulile live. Adaugă în Cloudflare Production `TELEGRAM_FIREBASE_READER_EMAIL`, `TELEGRAM_FIREBASE_READER_PASSWORD`, `TELEGRAM_FIREBASE_READER_UID` ca secrete și republică Pages. Verifică `/comenzi` din chatul privat autorizat. Pentru revocare, dezactivează utilizatorul și elimină documentul de autorizare.

@@ -1,4 +1,4 @@
-export type Env = { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string; TELEGRAM_ADMIN_CHAT_ID?: string };
+export type Env = { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string; TELEGRAM_ADMIN_CHAT_ID?: string; TELEGRAM_FIREBASE_READER_EMAIL?: string; TELEGRAM_FIREBASE_READER_PASSWORD?: string; TELEGRAM_FIREBASE_READER_UID?: string };
 export const SITE='https://comanda-bunatati.pages.dev';
 export const FIREBASE_API_KEY="AIzaSyDu86lUJXgQYTkbNQlLX3bIFd5ht3_PWoY";
 export const FIRESTORE='https://firestore.googleapis.com/v1/projects/comanda-bunatati/databases/(default)/documents';

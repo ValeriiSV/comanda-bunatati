@@ -9,6 +9,13 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email == 'valerkasvetlicenco@icloud.com';
     }
 
+    // An explicitly provisioned Firebase user can read only the active round for Telegram.
+    function isTelegramReader() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/telegramAccess/reader)
+        && request.auth.uid == get(/databases/$(database)/documents/telegramAccess/reader).data.uid;
+    }
+
     function marketUserPath(uid) {
       return /databases/$(database)/documents/marketUsers/$(uid);
     }
@@ -62,6 +69,10 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    match /telegramAccess/reader {
+      allow read, write: if isAdmin();
+    }
+
     match /groupOrders/{orderId} {
       allow create: if request.resource.data.orderCode is string
         && request.resource.data.customerName is string
@@ -70,7 +81,8 @@ service cloud.firestore {
         && request.resource.data.items is list
         && !request.resource.data.keys().hasAny(['discountBani','receivedBani','archivedAt','managerHistory','supplierConfirmedKey','packingChecks'])
         && request.resource.data.paid == false;
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin() || (isTelegramReader() && resource.data.roundId == get(/databases/$(database)/documents/settings/orderSchedule).data.roundId);
+      allow update, delete: if isAdmin();
     }
 
     match /marketUsers/{userId} {
