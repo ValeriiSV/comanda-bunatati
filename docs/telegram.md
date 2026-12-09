@@ -5,3 +5,8 @@
 4. Deschide botul privat și trimite /id. Configurează TELEGRAM_ADMIN_CHAT_ID (ID numeric) în Cloudflare Production și republică dacă este necesar.
 5. În Manager apasă Trimite test. /admin și /sumar răspund numai în chatul autorizat.
 6. /sumar citește ultima statistică publică, nu solduri individuale. Botul nu trimite automat notificări despre comenzi în această versiune.
+
+## Meniuri separate
+- `/start`, `/help` și `/meniu` trimit meniul de client (catalog și starea comenzii) tuturor conversațiilor private în afară de chatul administratorului.
+- În `TELEGRAM_ADMIN_CHAT_ID` aceleași comenzi deschid meniul de administrare: Manager, Comenzi, Plăți, Ridicare și Finanțe. Linkurile Manager cer în continuare autentificare.
+- Rolul este stabilit de ID-ul chatului privat, nu de comanda tastată sau numele afișat. Mesajele de grup sunt ignorate.

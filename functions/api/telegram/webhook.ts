@@ -9,8 +9,10 @@ export async function onRequestPost({request,env}:{request:Request;env:Env}){
  const cmd=msg.text.trim().split(/\s+/)[0].split('@')[0].toLowerCase();
  const publicButtons=[[{text:'🛒 Deschide catalogul',url:SITE+'/'}],[{text:'📦 Verifică starea comenzii',url:SITE+'/status'}]];
  const adminButtons=[[{text:'📊 Manager',url:SITE+'/admin'},{text:'📋 Comenzi',url:SITE+'/admin/comenzi'}],[{text:'💳 Plăți',url:SITE+'/admin/plati'},{text:'📦 Ridicare',url:SITE+'/admin/pregatire'}],[{text:'📈 Finanțe',url:SITE+'/admin/finante'}]];
- let text='Bunătăți împreună cu Valera 🥜\nAlege catalogul sau verifică starea comenzii.';
- let buttons=isAdmin?[...publicButtons,...adminButtons]:publicButtons;
+ let text=isAdmin
+   ?'🔐 Bunătăți Manager\nAlege o secțiune de administrare.'
+   :'Bunătăți împreună cu Valera 🥜\nAlege catalogul sau verifică starea comenzii.';
+ let buttons=isAdmin?adminButtons:publicButtons;
  if(cmd==='/id'){text='ID-ul conversației tale: '+id;buttons=[];}
  else if(cmd==='/admin'){text=isAdmin?'Bunătăți Manager — acces rapid. Autentificarea rămâne obligatorie.':'Accesul Manager este disponibil doar administratorului.';buttons=isAdmin?adminButtons:publicButtons;}
  else if(cmd==='/comanda'){text='Deschide catalogul pentru a trimite o comandă.';buttons=publicButtons;}
@@ -26,7 +28,9 @@ export async function onRequestPost({request,env}:{request:Request;env:Env}){
      }catch{text='Statistica nu este disponibilă momentan. Deschide Manager.';}buttons=adminButtons;
    }
  }
- else if(cmd==='/start'||cmd==='/help'){text+='\nComenzi: /comanda, /status, /id'+(isAdmin?', /admin, /sumar':'');}
+ else if(cmd==='/start'||cmd==='/help'||cmd==='/meniu'){
+   text+=isAdmin?'\nComenzi: /admin, /sumar, /id':'\nComenzi: /comanda, /status';
+ }
  else{return json({ok:true});}
  try{await telegram(env,'sendMessage',{chat_id:chat.id,text,...(buttons.length?{reply_markup:{inline_keyboard:buttons}}:{})});return json({ok:true});}catch{return json({ok:false},502);}
 }
