@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
   CalendarClock,
@@ -27,6 +27,8 @@ export type AdminSection =
   | 'campaign'
   | 'payments'
   | 'settings' | 'supplier' | 'clients' | 'finance' | 'history';
+
+const navScrollKey = 'bunatati-manager-sidebar-scroll-v1';
 
 const navigationGroups = [
   {
@@ -99,6 +101,27 @@ export default function AdminLayout({
   const cycleTheme=()=>{const next=theme==='auto'?'dark':theme==='dark'?'light':'auto';setTheme(next);localStorage.setItem('manager-theme',next);};
   const [moreOpen, setMoreOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  const sidebarNav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = sidebarNav.current;
+    if (!nav) return;
+
+    const restore = () => {
+      if (!nav.clientHeight) return;
+      try {
+        const top = Number(sessionStorage.getItem(navScrollKey));
+        if (Number.isFinite(top) && top >= 0) nav.scrollTop = top;
+      } catch {
+        // Reading session storage is optional; a mounted menu scrolls normally.
+      }
+    };
+    restore();
+    // Keep the desktop position when coming back from the mobile layout.
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    desktop.addEventListener('change', restore);
+    return () => desktop.removeEventListener('change', restore);
+  }, []);
+
   const location = useLocation();
   const [standalone, setStandalone] = useState(() => window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
   useEffect(() => { setMoreOpen(false); }, [location.pathname]);
@@ -140,7 +163,15 @@ export default function AdminLayout({
             </Link>
           </div>
 
-          <nav aria-label="Navigare panou manager" className="hidden gap-2 overflow-x-auto px-4 pb-4 lg:block lg:space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3">
+          <nav
+            ref={sidebarNav}
+            aria-label="Navigare panou manager"
+            className="manager-sidebar-nav hidden px-4 pb-4 lg:block lg:min-h-0 lg:flex-1 lg:space-y-4 lg:px-3"
+            onScroll={({currentTarget: nav}) => {
+              if (!nav.clientHeight) return;
+              try { sessionStorage.setItem(navScrollKey, String(nav.scrollTop)); } catch { /* optional */ }
+            }}
+          >
             {navigationGroups.map((group) => (
               <div key={group.label} className="contents lg:block">
                 <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#9aa59f] lg:block">{group.label}</p>

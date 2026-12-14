@@ -41,7 +41,17 @@
 .manager-content .manager-action-pair { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px; }
 .manager-content .manager-pay-actions { display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px; }
 .manager-content .manager-pay-actions label { flex:1 1 145px; }
-@media(min-width:1024px) { .manager-frame {grid-template-columns:260px minmax(0,1fr);} }
+@media(min-width:1024px) {
+ .manager-frame {grid-template-columns:260px minmax(0,1fr);}
+ .manager-aside {align-self:start;}
+ .manager-sidebar-nav {
+   overflow-x:hidden;
+   overflow-y:auto;
+   overscroll-behavior-y:contain;
+   overflow-anchor:none;
+   scrollbar-gutter:stable;
+ }
+}
 @media(max-width:639px) {
  .manager-content .manager-product-grid,.manager-content .manager-order-grid,.manager-content .manager-payment-grid,.manager-content .manager-packing-grid {grid-template-columns:minmax(0,1fr);}
  .manager-header,.manager-content {padding-left:12px;padding-right:12px;}
