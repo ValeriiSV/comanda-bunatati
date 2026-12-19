@@ -148,9 +148,9 @@ export default function AdminLayout({
 
   return (
     <main data-manager-theme={theme} className="manager-shell min-h-screen bg-[#f2f5ed] text-[#173d2c]">
-      <div className="manager-frame grid min-h-screen w-full min-w-0 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="manager-aside border-b border-[#d9e3d7] bg-white/90 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-b-0 lg:border-r">
-          <div className="flex items-center justify-between gap-3 px-4 py-4 lg:px-5 lg:py-6">
+      <div className="manager-frame grid min-h-screen w-full min-w-0">
+        <aside className="manager-aside min-w-0 border-b border-[#d9e3d7] bg-white/90 lg:border-b-0 lg:border-r">
+          <div className="manager-aside-brand flex items-center justify-between gap-3 px-4 py-4 lg:px-5">
             <Link to="/admin" className="flex min-w-0 items-center gap-3">
               <img src="/valera-logo.svg?v=8" alt="Bunătăți cu Valera" className="size-11 shrink-0 rounded-full border border-[#d9e3d7] bg-white object-cover" />
               <div className="min-w-0">
@@ -166,16 +166,16 @@ export default function AdminLayout({
           <nav
             ref={sidebarNav}
             aria-label="Navigare panou manager"
-            className="manager-sidebar-nav hidden px-4 pb-4 lg:block lg:min-h-0 lg:flex-1 lg:space-y-4 lg:px-3"
+            className="manager-sidebar-nav hidden px-4 lg:px-3"
             onScroll={({currentTarget: nav}) => {
               if (!nav.clientHeight) return;
               try { sessionStorage.setItem(navScrollKey, String(nav.scrollTop)); } catch { /* optional */ }
             }}
           >
             {navigationGroups.map((group) => (
-              <div key={group.label} className="contents lg:block">
+              <div key={group.label} className="manager-sidebar-group contents lg:block">
                 <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#9aa59f] lg:block">{group.label}</p>
-                <div className="contents lg:block lg:space-y-1">
+                <div className="manager-sidebar-links contents lg:grid">
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -183,9 +183,9 @@ export default function AdminLayout({
                         key={item.section}
                         to={item.to}
                         end={'end' in item ? item.end : undefined}
-                        className={({ isActive }) => `flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition lg:w-full ${isActive ? 'bg-[#173d2c] text-white shadow-sm' : 'border border-[#dfe7df] bg-white text-[#52645b] hover:bg-[#f2f5ed] lg:border-transparent lg:bg-transparent'}`}
+                        className={({ isActive }) => `manager-sidebar-link flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 text-sm font-semibold transition lg:w-full ${isActive ? 'bg-[#173d2c] text-white shadow-sm' : 'border border-[#dfe7df] bg-white text-[#52645b] hover:bg-[#f2f5ed] lg:border-transparent lg:bg-transparent'}`}
                       >
-                        <Icon className="size-4" />
+                        <Icon className="size-4 shrink-0" />
                         {item.label}
                       </NavLink>
                     );
@@ -195,7 +195,7 @@ export default function AdminLayout({
             ))}
           </nav>
 
-          <div className="mt-auto hidden shrink-0 px-5 pb-6 pt-5 lg:block">
+          <div className="manager-aside-footer hidden shrink-0 px-4 lg:block">
             {!standalone && <button onClick={() => setInstallOpen(true)} className="mb-2 flex w-full items-center gap-2 rounded-xl bg-[#e8efe3] px-3.5 py-3 text-sm font-semibold"><Smartphone className="size-4" /> Instalează aplicația</button>}
             <Link to="/" className="flex items-center gap-2 rounded-xl border border-[#d9e3d7] px-3.5 py-2.5 text-sm font-semibold text-[#607269] hover:bg-[#f2f5ed]">
               <ExternalLink className="size-4" /> Deschide catalogul
