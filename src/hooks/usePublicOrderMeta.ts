@@ -10,11 +10,6 @@ export type PublicProductTotal = {
   bani: number;
 };
 
-export type CollectiveGoal = {
-  goalAmount: number;
-  goalPriceLei: number;
-};
-
 export type PublicOrderStats = {
   orderCount: number;
   totalBani: number;
@@ -64,7 +59,6 @@ export function usePublicOrderMeta() {
   });
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [productTotals, setProductTotals] = useState<Record<string, PublicProductTotal>>({});
-  const [goals, setGoals] = useState<Record<string, CollectiveGoal>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -72,10 +66,9 @@ export function usePublicOrderMeta() {
 
     const load = async () => {
       try {
-        const [statsDoc, statusesDoc, goalsDoc] = await Promise.all([
+        const [statsDoc, statusesDoc] = await Promise.all([
           fetchDocument('publicStats'),
           fetchDocument('publicStatuses'),
-          fetchDocument('collectiveGoals'),
         ]);
         if (!active) return;
 
@@ -112,17 +105,6 @@ export function usePublicOrderMeta() {
           }];
         })));
 
-        const goalsMap = goalsDoc?.fields?.goals?.mapValue?.fields || {};
-        const goalEntries = Object.entries(goalsMap).map(([id, value]): [string, CollectiveGoal] => {
-          const f = value.mapValue?.fields || {};
-          return [id, {
-            goalAmount: numberValue(f.goalAmount),
-            goalPriceLei: numberValue(f.goalPriceLei),
-          }];
-        });
-        setGoals(Object.fromEntries(
-          goalEntries.filter(([, goal]) => goal.goalAmount > 0 && goal.goalPriceLei > 0),
-        ));
       } catch {
         // Metadatele publice sunt auxiliare; catalogul trebuie să rămână funcțional.
       } finally {
@@ -142,5 +124,5 @@ export function usePublicOrderMeta() {
     };
   }, []);
 
-  return { stats, statuses, productTotals, goals, loading };
+  return { stats, statuses, productTotals, loading };
 }

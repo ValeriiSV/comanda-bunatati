@@ -3,6 +3,7 @@ import { BarChart3, CheckCircle2, PackageCheck, RefreshCw, ShoppingBag, Truck, U
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { getAdminSession, getDocument, listCollection, setDocument } from '@/lib/firebaseRest';
+import { totalWeightGrams } from '@/lib/collectiveKg';
 import { effectiveRound, roundMeta, groupRoundOrders, groupStage, ORDER_STAGES, supplierSignature } from '@/lib/orderRounds';
 
 
@@ -63,7 +64,7 @@ export default function AdminWowDashboard() {
     );
 
     const productTotals = new Map<string, { name: string; amount: number; unit: string; orders: number; bani: number }>();
-    let totalGrams = 0;
+    const totalGrams = totalWeightGrams(visible);
 
     groupRoundOrders(visible).forEach((order) => order.items.forEach((item) => {
       const id = item.productId || item.productName || 'produs';
@@ -78,7 +79,6 @@ export default function AdminWowDashboard() {
       current.orders += 1;
       current.bani += Number(item.lineTotalBani) || 0;
       productTotals.set(id, current);
-      if ((item.quantityUnit || 'g') === 'g') totalGrams += Number(item.grams) || 0;
     }));
 
     const top = [...productTotals.values()].sort((a, b) => b.bani - a.bani)[0];

@@ -26,6 +26,7 @@ import { getCategoryExperience, isNewProduct, recommendProducts } from '@/lib/ca
 import { useProducts, type ManagedProduct } from '@/hooks/useProducts';
 import { formatOrderDate, useOrderSchedule, fetchCurrentOrderSchedule, type OrderSchedule } from '@/hooks/useOrderSchedule';
 import { usePublicOrderMeta } from '@/hooks/usePublicOrderMeta';
+import { useRoundKgGoal } from '@/hooks/useRoundKgGoal';
 import { submitPublicOrder } from '@/lib/orderApi';
 import { downloadOrderReminder, orderDeadline, REMINDER_KEY, reminderId } from '@/lib/orderReminders';
 
@@ -389,15 +390,9 @@ export default function OrderApp() {
   const { products: firestoreProducts, loading, error } = useProducts();
   const { schedule } = useOrderSchedule();
   useDeadlineNotifications(schedule);
-  const { stats, productTotals, goals } = usePublicOrderMeta();
-  const baseProducts = useMemo(() => firestoreProducts.filter((product) => product.active !== false), [firestoreProducts]);
-  const products = useMemo(() => baseProducts.map((product) => {
-    const goal = goals[product.id];
-    const total = productTotals[product.id];
-    return goal && total && total.amount >= goal.goalAmount
-      ? { ...product, priceLei: goal.goalPriceLei }
-      : product;
-  }), [baseProducts, goals, productTotals]);
+  const { stats } = usePublicOrderMeta();
+  const targetGrams = useRoundKgGoal(schedule.roundId);
+  const products = useMemo(() => firestoreProducts.filter((product) => product.active !== false), [firestoreProducts]);
   const [activeCategory, setActiveCategory] = useState<Category>('Nuci');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Cart>({});
@@ -502,6 +497,9 @@ export default function OrderApp() {
             </div>
           </div>
 
+          {targetGrams && schedule.roundLabel && stats.roundLabel === schedule.roundLabel && <div className="mb-5">
+            <CollectiveGoalBadge totalGrams={Math.max(0, stats.totalGrams)} targetGrams={targetGrams} note="Ultimul total publicat de manager. Prețurile nu se schimbă la atingerea pragului." />
+          </div>}
           <SmartBasketCard history={orderHistory} products={products} onApply={setCart} />
 
           <div className={`mb-5 grid gap-3 ${lastOrder ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
@@ -586,7 +584,6 @@ export default function OrderApp() {
                   </div>
                   <div className="p-5">
                     <h3 className="min-h-12 text-[17px] font-semibold leading-6">{product.name}</h3>
-                    <CollectiveGoalBadge product={product} goal={goals[product.id]} total={productTotals[product.id]} />
                     {amount ? (
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="glass-chip flex items-center gap-1 rounded-full p-1"><Button variant="ghost" size="icon-sm" className="rounded-full" onClick={() => change(product.id, -product.stepGrams)}><Minus /></Button><strong key={amount} className="cart-feedback min-w-14 rounded-lg px-1.5 py-1 text-center text-sm">{quantityLabel(product, amount)}</strong><Button variant="ghost" size="icon-sm" className="rounded-full" onClick={() => change(product.id, product.stepGrams)}><Plus /></Button></div><strong className="shrink-0">{money(linePrice(product, amount))} lei</strong></div>
                     ) : (

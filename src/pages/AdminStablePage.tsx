@@ -19,6 +19,7 @@ import {SupplierPanel,ClientsPanel,FinancePanel,HistoryPanel} from '@/components
 import TelegramSettings from '@/components/TelegramSettings';
 import RoundPaymentPanel from '@/components/RoundPaymentPanel';
 import CollectiveGoalsPanel from '@/components/CollectiveGoalsPanel';
+import { totalWeightGrams } from '@/lib/collectiveKg';
 import { effectiveRound, roundMeta, groupRoundOrders, orderDiscountBani, receivedOrderBani } from '@/lib/orderRounds';
 
 type OrderItem = { productId?: string; productName?: string; category?: string; grams?: number; quantityUnit?: string; lineTotalBani?: number };
@@ -757,7 +758,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
     </article>)}</div>}
   </section>}
 
-  {section === 'goals' && <CollectiveGoalsPanel products={products} />}
+  {section === 'goals' && <CollectiveGoalsPanel key={roundId} roundId={roundId} roundLabel={roundLabel} totalGrams={totalWeightGrams(orders.filter(order => effectiveRound(order).roundId === roundId))} />}
 
   {section === 'settings' && <><TelegramSettings/><section className="rounded-[24px] border bg-white p-6">
     <div className="flex items-start gap-4">
