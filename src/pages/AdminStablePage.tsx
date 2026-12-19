@@ -603,11 +603,11 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
           {monthOptions.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}
         </select>
         <select value={selectedRoundId} onChange={(e) => setSelectedRoundId(e.target.value)} className="h-11 w-full min-w-0 rounded-xl border px-3 sm:w-auto">
-          {roundOptions.map((option) => <option key={option.id} value={option.id}>{option.label}{option.id === roundId ? ' · Activă' : ' · Închisă'}</option>)}
+          {roundOptions.map((option) => <option key={option.id} value={option.id}>{option.label}{option.id === roundId && !scheduleClosed ? ' · Activă' : ' · Închisă'}</option>)}
         </select>
       </div>
     </div>
-    {roundOptions.length > 1 && <p className="mt-3 rounded-xl bg-[#fff7e8] px-3 py-2 text-xs text-[#7a5b2d]">Comenzile sunt păstrate în runda lor. Selectează Runda #1 pentru istoric sau runda activă pentru comenzile noi.</p>}
+    {roundOptions.length > 1 && <p className="mt-3 rounded-xl bg-[#fff7e8] px-3 py-2 text-xs text-[#7a5b2d]">Comenzile sunt păstrate în runda lor. Selectează o rundă pentru a-i vedea comenzile.</p>}
   </section>
 
 
@@ -684,7 +684,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
     </div>
   </section></>}
 
-  {section === 'schedule' && <div className="space-y-5"><RoundSeparationPanel orders={orders} activeRoundId={roundId} onComplete={async (nextRoundId) => { setSelectedMonth('2026-11'); setSelectedRoundId(nextRoundId); await loadAll(); }} />
+  {section === 'schedule' && <div className="space-y-5">{!scheduleClosed && <RoundSeparationPanel orders={orders} activeRoundId={roundId} onComplete={async (nextRoundId) => { setSelectedMonth('2026-11'); setSelectedRoundId(nextRoundId); await loadAll(); }} />}
     <section className={`rounded-[24px] border p-5 ${scheduleClosed ? 'border-[#e7c8aa] bg-[#fff4e8]' : 'border-[#cfe0cf] bg-[#f5faf2]'}`}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

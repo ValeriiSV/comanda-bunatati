@@ -5,7 +5,7 @@ import SimpleQrCode from '@/components/SimpleQrCode';
 import { getDocument, listCollection, updateDocument, updateOrdersWithHistory } from '@/lib/firebaseRest';
 import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, grossOrderBani, receivedOrderBani, allocateReceipt, supplierSignature, type GroupableOrder } from '@/lib/orderRounds';
 
-type Snapshot = { activeRoundId: string; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: (GroupableOrder & {supplierConfirmedKey?:string})[]; paymentLink: string; recipient: string };
+type Snapshot = { activeRoundId: string; activeRoundClosed: boolean; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: (GroupableOrder & {supplierConfirmedKey?:string})[]; paymentLink: string; recipient: string };
 const money = (bani: number) => new Intl.NumberFormat('ro-MD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bani / 100);
 function validMiaLink(value: unknown) {
   if (typeof value !== 'string') return '';
@@ -25,7 +25,7 @@ async function readSnapshot(selectedRoundId?: string): Promise<Snapshot> {
   rows.forEach(o=>{const round=effectiveRound(o);if(!rounds.has(round.roundId))rounds.set(round.roundId,round.roundLabel);});
   const roundId = selectedRoundId && rounds.has(selectedRoundId) ? selectedRoundId : schedule.roundId;
   return {
-    activeRoundId:schedule.roundId, rounds:[...rounds].map(([id,label])=>({id,label})),
+    activeRoundId:schedule.roundId, activeRoundClosed:schedule.closed === true, rounds:[...rounds].map(([id,label])=>({id,label})),
     roundId, label: rounds.get(roundId) || roundId, closed: roundId!==schedule.roundId || schedule.closed === true,
     orders: rows.filter(o => effectiveRound(o).roundId === roundId),
     paymentLink: validMiaLink(payment?.paymentLink), recipient: String(payment?.name || payment?.recipientName || ''),
@@ -153,7 +153,7 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
   };
 
   return <section className="space-y-4">
-    {snapshot && <label className="block rounded-2xl border bg-white p-3 text-xs font-semibold">Runda<select className="mt-1 h-11 w-full rounded-xl border bg-white px-3 text-sm" disabled={busy} value={snapshot.roundId} onChange={e=>{if(Object.keys(drafts).length&&!window.confirm('Schimbi runda fără a salva reducerile?'))return;void load(e.target.value);}}>{snapshot.rounds.map(r=><option key={r.id} value={r.id}>{r.label}{r.id===snapshot.activeRoundId?' · Activă':' · Istoric'}</option>)}</select></label>}
+    {snapshot && <label className="block rounded-2xl border bg-white p-3 text-xs font-semibold">Runda<select className="mt-1 h-11 w-full rounded-xl border bg-white px-3 text-sm" disabled={busy} value={snapshot.roundId} onChange={e=>{if(Object.keys(drafts).length&&!window.confirm('Schimbi runda fără a salva reducerile?'))return;void load(e.target.value);}}>{snapshot.rounds.map(r=><option key={r.id} value={r.id}>{r.label}{r.id===snapshot.activeRoundId?(snapshot.activeRoundClosed?' · Închisă':' · Activă'):' · Istoric'}</option>)}</select></label>}
     <div className="rounded-[28px] bg-gradient-to-br from-[#173d2c] to-[#315b32] p-5 text-white">
       <div className="flex items-center justify-between gap-3"><WalletCards className="size-7"/><span className="rounded-full bg-white/15 px-3 py-1 text-xs">{snapshot ? snapshot.closed ? 'Rundă închisă' : 'În așteptarea confirmării' : 'Se încarcă'}</span></div>
       <p className="mt-4 text-sm text-white/75">{snapshot?.label || 'Runda curentă'} · Rest de încasat</p>
