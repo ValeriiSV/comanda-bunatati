@@ -14,7 +14,7 @@ import {
   ShoppingBag,
   Target,
   WalletCards,
-  ClipboardCheck, Users, BarChart3, History, Moon, Sun,
+  ClipboardCheck, Users, BarChart3, History, Moon, Sun, ChevronRight,
 } from 'lucide-react';
 
 export type AdminSection =
@@ -76,7 +76,7 @@ const sectionCopy: Record<AdminSection, { eyebrow: string; title: string; descri
   orders: { eyebrow: 'Administrare', title: 'Comenzi', description: 'Editează comenzile și descarcă exporturile.' },
   packing: { eyebrow: 'Operațiuni', title: 'Pregătire & ridicare', description: 'Pregătește comenzile, scanează QR și marchează predarea.' },
   products: { eyebrow: 'Catalog', title: 'Produse', description: 'Adaugă, modifică sau ascunde produsele din catalog.' },
-  goals: { eyebrow: 'Catalog', title: 'Praguri colective', description: 'Configurează ținte de cantitate și prețuri de grup.' },
+  goals: { eyebrow: 'Catalog', title: 'Praguri colective', description: 'Setează pragul informativ în kilograme pentru rundă.' },
   schedule: { eyebrow: 'Runda de comandă', title: 'Program și termen', description: 'Deschide sau închide runda și configurează termenul.' },
   campaign: { eyebrow: 'Comunicare', title: 'Campanie Viber', description: 'Generează și distribuie mesajul rundei în grupul colegilor.' },
   payments: { eyebrow: 'Încasări', title: 'Plăți și MIA', description: 'Unicul loc pentru beneficiarul și datele de plată MIA.' },
@@ -101,6 +101,23 @@ export default function AdminLayout({
   const cycleTheme=()=>{const next=theme==='auto'?'dark':theme==='dark'?'light':'auto';setTheme(next);localStorage.setItem('manager-theme',next);};
   const [moreOpen, setMoreOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  const menuDialog = useRef<HTMLDialogElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => { setMoreOpen(false); setInstallOpen(false); };
+  const menuVisible = moreOpen || installOpen;
+  useLayoutEffect(() => {
+    const dialog = menuDialog.current;
+    if (!dialog) return;
+    if (menuVisible) {
+      if (!dialog.open) dialog.showModal();
+      closeButton.current?.focus({preventScroll:true});
+    } else if (dialog.open) {
+      dialog.close();
+      if (menuTrigger.current?.isConnected) menuTrigger.current.focus({preventScroll:true});
+      menuTrigger.current = null;
+    }
+  }, [menuVisible, installOpen]);
   const sidebarNav = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const nav = sidebarNav.current;
@@ -132,19 +149,17 @@ export default function AdminLayout({
     window.addEventListener('appinstalled', sync);
     return () => { media.removeEventListener('change', sync); window.removeEventListener('appinstalled', sync); };
   }, []);
-  useEffect(() => {
-    if (!moreOpen && !installOpen) return;
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMoreOpen(false); setInstallOpen(false); } };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [moreOpen, installOpen]);
   const mobileTabs = [
     { section: 'dashboard', to: '/admin', label: 'Acasă', icon: LayoutDashboard },
     { section: 'orders', to: '/admin/comenzi', label: 'Comenzi', icon: ShoppingBag },
     { section: 'packing', to: '/admin/pregatire', label: 'Ridicare', icon: ScanLine },
     { section: 'payments', to: '/admin/plati', label: 'Plăți', icon: WalletCards },
   ] as const;
-  const secondary = navigationGroups.flatMap(group => [...group.items]).filter(item => !mobileTabs.some(tab => tab.section === item.section));
+  const secondaryGroups = navigationGroups.map(group => ({
+    label: group.label,
+    items: [...group.items].filter(item => !mobileTabs.some(tab => tab.section === item.section)),
+  })).filter(group => group.items.length);
+  const secondaryActive = secondaryGroups.some(group => group.items.some(item => item.section === section));
 
   return (
     <main data-manager-theme={theme} className="manager-shell min-h-screen bg-[#f2f5ed] text-[#173d2c]">
@@ -183,10 +198,11 @@ export default function AdminLayout({
                         key={item.section}
                         to={item.to}
                         end={'end' in item ? item.end : undefined}
-                        className={({ isActive }) => `manager-sidebar-link flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 text-sm font-semibold transition lg:w-full ${isActive ? 'bg-[#173d2c] text-white shadow-sm' : 'border border-[#dfe7df] bg-white text-[#52645b] hover:bg-[#f2f5ed] lg:border-transparent lg:bg-transparent'}`}
+                        className="manager-sidebar-link"
                       >
-                        <Icon className="size-4 shrink-0" />
-                        {item.label}
+                        <Icon className="manager-nav-icon size-4" aria-hidden="true" />
+                        <span>{item.label}</span>
+                        <ChevronRight className="manager-nav-arrow size-3.5" aria-hidden="true" />
                       </NavLink>
                     );
                   })}
@@ -196,7 +212,7 @@ export default function AdminLayout({
           </nav>
 
           <div className="manager-aside-footer hidden shrink-0 px-4 lg:block">
-            {!standalone && <button onClick={() => setInstallOpen(true)} className="mb-2 flex w-full items-center gap-2 rounded-xl bg-[#e8efe3] px-3.5 py-3 text-sm font-semibold"><Smartphone className="size-4" /> Instalează aplicația</button>}
+            {!standalone && <button type="button" onClick={event => {menuTrigger.current = event.currentTarget;setInstallOpen(true);}} className="mb-2 flex w-full items-center gap-2 rounded-xl bg-[#e8efe3] px-3.5 py-3 text-sm font-semibold"><Smartphone className="size-4" /> Instalează aplicația</button>}
             <Link to="/" className="flex items-center gap-2 rounded-xl border border-[#d9e3d7] px-3.5 py-2.5 text-sm font-semibold text-[#607269] hover:bg-[#f2f5ed]">
               <ExternalLink className="size-4" /> Deschide catalogul
             </Link>
@@ -220,19 +236,30 @@ export default function AdminLayout({
       </div>
       <nav className="manager-tabbar lg:hidden" aria-label="Navigare rapidă">
         {mobileTabs.map(tab => { const Icon = tab.icon; return <NavLink key={tab.section} to={tab.to} end={tab.section === 'dashboard'} className={({isActive}) => 'manager-tab ' + (isActive ? 'manager-tab-active' : '')}><span><Icon size={22}/></span><small>{tab.label}</small></NavLink>; })}
-        <button type="button" className={'manager-tab ' + (secondary.some(item => item.section === section) ? 'manager-tab-active' : '')} aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}><span><Menu size={22}/></span><small>Meniu</small></button>
+        <button type="button" className={'manager-tab ' + (secondaryActive || moreOpen ? 'manager-tab-active' : '')} aria-expanded={moreOpen} aria-controls="manager-menu-dialog" aria-haspopup="dialog" onClick={event => {menuTrigger.current = event.currentTarget;setMoreOpen(true);}}><span><Menu size={22}/></span><small>Meniu</small></button>
       </nav>
-      {(moreOpen || installOpen) && <div className="manager-overlay" onClick={() => {setMoreOpen(false);setInstallOpen(false);}}>
-        <section className="manager-sheet" role="dialog" aria-modal="true" aria-label={installOpen ? 'Instalare' : 'Meniu'} onClick={event => event.stopPropagation()}>
-          <div className="manager-handle"/>
-          <div className="flex items-center justify-between gap-3"><h2 className="font-serif text-2xl font-semibold">{installOpen ? 'Instalează Bunătăți Manager' : 'Meniu'}</h2><button className="grid size-10 place-items-center rounded-full bg-[#edf2e9]" aria-label="Închide" onClick={() => {setMoreOpen(false);setInstallOpen(false);}}><X size={19}/></button></div>
+      <dialog id="manager-menu-dialog" ref={menuDialog} className="manager-overlay"
+        aria-labelledby="manager-menu-title"
+        onCancel={event => { event.preventDefault(); closeMenu(); }}
+        onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}>
+        <section className="manager-sheet">
+          <div className="manager-handle" aria-hidden="true"/>
+          <div className="manager-sheet-heading">
+            <div><p className="manager-menu-kicker">BUNĂTĂȚI MANAGER</p><h2 id="manager-menu-title" className="font-serif text-2xl font-semibold">{installOpen ? 'Instalează Bunătăți Manager' : 'Meniu'}</h2></div>
+            <button ref={closeButton} type="button" className="manager-menu-close" aria-label="Închide" onClick={closeMenu}><X size={19}/></button>
+          </div>
           {installOpen ? <div className="space-y-3 text-sm text-[#52645b]"><p>Pe iPhone, deschide această pagină în Safari, apasă Partajează, apoi Adaugă pe ecranul principal. Activează Deschide ca aplicație web, dacă apare.</p><p>Pe Android sau desktop, folosește opțiunea de instalare din meniul browserului, dacă este disponibilă.</p><p>Aplicația utilizează contul de administrator și necesită internet pentru date actualizate.</p></div> : <>
-          <div className="grid grid-cols-2 gap-3">{secondary.map(item => {const Icon=item.icon;return <NavLink key={item.section} to={item.to} className={({isActive})=>'manager-menu-item '+(isActive?'manager-menu-active':'')}><Icon size={22}/><strong>{item.label}</strong></NavLink>;})}</div>
-          {!standalone && <button className="manager-menu-item" onClick={() => {setMoreOpen(false);setInstallOpen(true);}}><Smartphone size={22}/><strong>Instalează aplicația</strong></button>}
-          <a href="/" target="_blank" rel="noopener noreferrer" className="manager-menu-item"><ExternalLink size={22}/><strong>Deschide catalogul</strong></a>
+            {secondaryGroups.map((group, index) => <div key={group.label} className={'manager-sheet-group manager-sheet-group-' + index}>
+              <h3>{group.label}</h3>
+              <div className="manager-sheet-grid">{group.items.map(item => { const Icon = item.icon; return <NavLink key={item.section} to={item.to} onClick={closeMenu} className="manager-menu-item"><Icon size={19} aria-hidden="true"/><strong>{item.label}</strong></NavLink>; })}</div>
+            </div>)}
+            <div className="manager-sheet-tools">
+              {!standalone && <button type="button" className="manager-menu-item" onClick={() => {setMoreOpen(false);setInstallOpen(true);}}><Smartphone size={19}/><strong>Instalează aplicația</strong></button>}
+              <a href="/" target="_blank" rel="noopener noreferrer" className="manager-menu-item"><ExternalLink size={19}/><strong>Deschide catalogul</strong></a>
+            </div>
           </>}
         </section>
-      </div>}
+      </dialog>
     </main>
   );
 }
