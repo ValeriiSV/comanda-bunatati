@@ -4,7 +4,7 @@ import { ArrowLeft, Download, Eye, EyeOff, ImagePlus, LogOut, Minus, Pencil, Plu
 import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { categories, priceLabel, products as catalogProducts, quantityLabel, type Product as CatalogProduct, type QuantityUnit } from '@/lib/products';
+import { CATALOG_UPDATED_AT, categories, priceLabel, products as catalogProducts, quantityLabel, retiredCatalogProducts, type Product as CatalogProduct, type QuantityUnit } from '@/lib/products';
 import { auth } from '@/lib/firebase';
 import { adminLogin, clearAdminSession, deleteDocument, getAdminSession, getDocument, listCollection, saveExternalAdminSession, setDocument, updateDocument, updateOrdersWithHistory } from '@/lib/firebaseRest';
 import AdminLayout, { type AdminSection } from '@/components/AdminLayout';
@@ -37,7 +37,6 @@ const unitOptions: Array<{ value: QuantityUnit; label: string }> = [
   { value: 'borcan', label: 'borcane' },
   { value: 'cofraj', label: 'cofraje' },
 ];
-const CATALOG_REFRESH_AT = Date.parse('2026-11-04T06:50:00Z');
 
 function lei(bani = 0) { return new Intl.NumberFormat('ro-MD', { maximumFractionDigits: 2 }).format(bani / 100); }
 function slugify(value: string) { return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
@@ -76,16 +75,21 @@ function mergeCatalog(remoteProducts: Product[]) {
   const refreshed = catalogProducts.map<Product>((catalogProduct, index) => {
     const remote = remoteById.get(catalogProduct.id);
     if (!remote) return { ...catalogProduct, sortOrder: index };
-    if (updatedAtMillis(remote.updatedAt) > CATALOG_REFRESH_AT) return { ...catalogProduct, ...remote, id: catalogProduct.id };
+    if (updatedAtMillis(remote.updatedAt) > CATALOG_UPDATED_AT) return { ...catalogProduct, ...remote, id: catalogProduct.id };
     return { ...catalogProduct, active: remote.active, isNew: remote.isNew, promo: remote.promo, sortOrder: remote.sortOrder ?? index };
   });
   const customProducts = remoteProducts.filter((product) =>
-    !catalogIds.has(product.id) && updatedAtMillis(product.createdAt) > CATALOG_REFRESH_AT
+    !catalogIds.has(product.id) && updatedAtMillis(product.createdAt) > CATALOG_UPDATED_AT
   );
   return [...refreshed, ...customProducts].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999));
 }
+function orderProduct(productId: string | undefined, productList: CatalogProduct[]) {
+  return productList.find((item) => item.id === productId)
+    || catalogProducts.find((item) => item.id === productId)
+    || retiredCatalogProducts.find((item) => item.id === productId);
+}
 function orderQuantityLabel(productId: string | undefined, amount = 0, productList: CatalogProduct[] = catalogProducts) {
-  const product = productList.find((item) => item.id === productId) || catalogProducts.find((item) => item.id === productId);
+  const product = orderProduct(productId, productList);
   if (product) return quantityLabel(product, amount);
   return amount >= 1000 ? `${amount / 1000} kg` : `${amount} g`;
 }
@@ -309,7 +313,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
   const groupedOrders = useMemo(() => groupRoundOrders(visibleOrders), [visibleOrders]);
   const editingOrder = editingOrderId ? orders.find((order) => order.id === editingOrderId) : undefined;
   const orderDraftTotalBani = useMemo(() => orderDraftItems.reduce((sum, item) => {
-    const product = products.find((candidate) => candidate.id === item.productId);
+    const product = orderProduct(item.productId, products);
     return product ? sum + Math.round((product.priceLei * item.grams / product.baseGrams) * 100) : sum;
   }, 0), [orderDraftItems, products]);
   const availableOrderProducts = products.filter((product) => product.active !== false);
@@ -356,7 +360,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
   const saveOrderEdit = async () => {
     if (!editingOrderId) return;
     const items = orderDraftItems.flatMap((draftItem) => {
-      const product = products.find((item) => item.id === draftItem.productId);
+      const product = orderProduct(draftItem.productId, products);
       if (!product || draftItem.grams <= 0) return [];
       return [{
         productId: product.id,
@@ -629,7 +633,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
 
       <div className="mt-4 space-y-2">
         {orderDraftItems.map((item) => {
-          const product = products.find((candidate) => candidate.id === item.productId);
+          const product = orderProduct(item.productId, products);
           const step = product?.stepGrams || 250;
           return <div key={item.productId} className="flex flex-col gap-3 rounded-2xl border bg-white p-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1"><strong className="block truncate">{item.productName}</strong><span className="text-xs text-[#74837b]">{product ? priceLabel(product) : item.category}</span></div>

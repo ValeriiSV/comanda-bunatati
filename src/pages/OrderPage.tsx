@@ -48,11 +48,11 @@ const LOCAL_PRODUCT_IMAGES = new Set([
   // Fotografii noi pregătite pentru Bunătăți — colecția noiembrie 2026.
   'alune-padure','miez-macadamia','caise-uscate-portocalii','caise-uscate-brune',
   'stafide-deschise','curmale-mazafati','smochine-uscate','mix-caju-rachitele',
-  'caise-ciocolata','migdale-ciocolata-lapte',
+  'migdale-ciocolata-lapte','mango-ciocolata',
   'alune-ciocolata-lapte','ananas-uscat','arahide-crude','banana-ciocolata','caju-fara-coaja-prajit','caju-prajit','caju',
   'caramel-sarat','cernosliv','cipsuri-banane','cipsuri-mere','cocos-ciocolata','cuburi-cocos','curmale-regale','curmale-tunis',
   'finic-nuci-ciocolata','fistic-american','macadamia-coaja','mango-uscat','martipan','marzotto-expresso-bar-grani','masline-cu-samburi',
-  'miere-salcam','miez-fistic','migdale','mix-4-seminte','mix-bomboane','mix-nuci-fructe-seminte','negresa-migdale','nuca-pecan',
+  'miere-salcam','miez-fistic','migdale','mix-4-seminte','mix-bomboane','negresa-migdale','nuca-pecan',
   'nuci-braziliene','nuci-cedru','nuci-grecesti','olive-cu-samburi','prune-ciocolata','quinoa','rachitele','seminte-chia',
   'seminte-dovleac','seminte-floarea-soarelui','seminte-in-cafenii','seminte-susan','stafide-negre','ulei-olive-extra-virgin',
   'visina-suc-propriu','visina-uscata','zamos-uscat',

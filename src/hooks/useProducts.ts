@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { products as fallbackProducts, type Product } from '@/lib/products';
+import { CATALOG_UPDATED_AT, products as fallbackProducts, type Product } from '@/lib/products';
 
 export type ManagedProduct = Product & {
   active?: boolean;
@@ -11,12 +11,6 @@ export type ManagedProduct = Product & {
   createdAt?: unknown;
   updatedAt?: unknown;
 };
-
-// Lista oficială a catalogului actualizată după preț-listul furnizorului din 26.10.2026.
-// Datele Firebase mai vechi nu trebuie să suprascrie prețurile sau
-// pașii de cantitate actuali. Produsele/editările făcute ulterior
-// din panoul managerului rămân însă active.
-const CATALOG_FINAL_AT = Date.parse('2026-11-04T06:50:00Z');
 
 function normalizeKgStep<T extends ManagedProduct>(product: T): T {
   const isBuiltInProduct = fallbackProducts.some((catalogProduct) => catalogProduct.id === product.id);
@@ -50,7 +44,7 @@ function mergeWithCatalog(remoteProducts: ManagedProduct[]) {
     const remote = remoteById.get(catalogProduct.id);
     if (!remote) return { ...catalogProduct, sortOrder: index };
 
-    const editedAfterFinalCatalog = timestampMillis(remote.updatedAt) > CATALOG_FINAL_AT;
+    const editedAfterFinalCatalog = timestampMillis(remote.updatedAt) > CATALOG_UPDATED_AT;
     if (editedAfterFinalCatalog) {
       return { ...catalogProduct, ...remote, id: catalogProduct.id };
     }
@@ -66,7 +60,7 @@ function mergeWithCatalog(remoteProducts: ManagedProduct[]) {
 
   const futureCustomProducts = remoteProducts.filter((product) => {
     if (catalogIds.has(product.id)) return false;
-    return timestampMillis(product.createdAt) > CATALOG_FINAL_AT;
+    return timestampMillis(product.createdAt) > CATALOG_UPDATED_AT;
   });
 
   return [...finalCatalog, ...futureCustomProducts]

@@ -1,5 +1,5 @@
 import { FIRESTORE, FIREBASE_API_KEY, type Env } from './_shared';
-import { products as fallback, priceLabel, quantityLabel, type Product } from '../../../src/lib/products';
+import { CATALOG_UPDATED_AT, products as fallback, priceLabel, quantityLabel, type Product } from '../../../src/lib/products';
 import { netOrderBani, receivedOrderBani } from '../../../src/lib/orderRounds';
 
 type Value = { stringValue?: string; integerValue?: string; doubleValue?: number; booleanValue?: boolean; timestampValue?: string; arrayValue?: {values?: Value[]}; mapValue?: {fields?: Fields} };
@@ -7,7 +7,6 @@ type Fields = Record<string, Value>;
 type Document = { name?: string; fields?: Fields };
 type Row = Record<string, unknown>;
 type ManagedProduct = Product & { active?: boolean; sortOrder?: number };
-const catalogDate = Date.parse('2026-11-04T06:50:00Z');
 const currency = new Intl.NumberFormat('ro-MD', { maximumFractionDigits: 2 });
 export const lei = (bani: number) => currency.format(bani / 100) + ' lei';
 export function clean(value: unknown, length = 140) {
@@ -60,20 +59,20 @@ export async function catalog() {
  const add = (base: Product): ManagedProduct => {
   const item = remote.get(base.id);
   if (!item) return base;
-  if (typeof item.updatedAt === 'string' && Date.parse(item.updatedAt) > catalogDate)
+  if (typeof item.updatedAt === 'string' && Date.parse(item.updatedAt) > CATALOG_UPDATED_AT)
    return { ...base, ...item, id:base.id } as ManagedProduct;
   return {...base, active:item.active === false ? false : undefined};
  };
  const items = fallback.map(add);
  const ids = new Set(fallback.map(p => p.id));
- for (const [id, item] of remote) if (!ids.has(id) && typeof item.createdAt === 'string' && Date.parse(item.createdAt) > catalogDate && item.name)
+ for (const [id, item] of remote) if (!ids.has(id) && typeof item.createdAt === 'string' && Date.parse(item.createdAt) > CATALOG_UPDATED_AT && item.name)
   items.push({ ...item, id } as ManagedProduct);
  return { items:items.filter(p => p.active !== false && Number.isFinite(p.priceLei) && p.priceLei >= 0 && p.baseGrams > 0 && p.stepGrams > 0).sort((a,b)=>(a.sortOrder ?? 9999)-(b.sortOrder ?? 9999)), fallback:false };
 }
 export function productLine(p: Product) {
  const unit = ['g','ml','buc','pachet','borcan','cofraj'].includes(p.quantityUnit || 'g') ? p.quantityUnit : undefined;
  const product = {...p, quantityUnit:unit, priceUnitLabel:clean(p.priceUnitLabel,30)||undefined};
- return '• ' + clean(p.name, 92) + ' · ' + priceLabel(product) + ' · pas ' + quantityLabel(product, p.stepGrams);
+ return '• ' + clean(p.name, 140) + ' · ' + priceLabel(product) + ' · pas ' + quantityLabel(product, p.stepGrams);
 }
 export const isReaderConfigured = (env: Env) => Boolean(env.TELEGRAM_FIREBASE_READER_EMAIL && env.TELEGRAM_FIREBASE_READER_PASSWORD && env.TELEGRAM_FIREBASE_READER_UID);
 export async function privateOrders(env: Env) {

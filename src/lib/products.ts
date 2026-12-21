@@ -29,10 +29,9 @@ export const categories: Category[] = [
   'Produse de casă',
 ];
 
-// Catalog oficial actualizat conform listei furnizorului din 26.10.2026.
-// Regula de comandă rămâne neschimbată pentru produsele existente:
-// produsele la kg se comandă în pași de 500 g, iar ambalajele fixe
-// păstrează gramajul / unitatea lor.
+// Lista furnizorului din 04.12.2026. Editările ulterioare din Manager pot completa lista.
+export const CATALOG_UPDATED_AT = Date.parse('2026-12-04T00:00:00+02:00');
+
 export const products: Product[] = [
   // Nuci
   { id: 'migdale', name: 'Migdale', category: 'Nuci', priceLei: 230, baseGrams: 1000, stepGrams: 500, imageUrl: '/products/migdale.jpg' },
@@ -41,36 +40,33 @@ export const products: Product[] = [
   { id: 'caju-fara-coaja-prajit', name: 'Caju prăjit fără coajă', category: 'Nuci', priceLei: 300, baseGrams: 1000, stepGrams: 500, imageUrl: '/products/caju-fara-coaja-prajit.jpg' },
   { id: 'nuci-grecesti', name: 'Nuci grecești', category: 'Nuci', priceLei: 230, baseGrams: 1000, stepGrams: 500, imageUrl: '/products/nuci-grecesti.jpg' },
   { id: 'arahide-crude', name: 'Arahide crude', category: 'Nuci', priceLei: 90, baseGrams: 1000, stepGrams: 500, imageUrl: '/products/arahide-crude.jpg' },
-  { id: 'fistic-american', name: 'Fistic SUA', category: 'Nuci', priceLei: 370, baseGrams: 1000, stepGrams: 500, imageUrl: '/products/fistic-american.jpg' },
-  // Aceste produse sunt cotate la 250 g, dar pasul existent de comandă rămâne 500 g.
-  { id: 'miez-fistic', name: 'Miez de fistic', category: 'Nuci', priceLei: 200, baseGrams: 250, stepGrams: 500, imageUrl: '/products/miez-fistic.jpg' },
-  { id: 'miez-macadamia', name: 'Miez de macadamia', category: 'Nuci', priceLei: 150, baseGrams: 250, stepGrams: 500 },
-  { id: 'nuci-braziliene', name: 'Nuci braziliene', category: 'Nuci', priceLei: 160, baseGrams: 250, stepGrams: 500, imageUrl: '/products/nuci-braziliene.jpg' },
+  { id: 'fistic-american', name: 'Fistic american', category: 'Nuci', priceLei: 370, baseGrams: 1000, stepGrams: 500, imageUrl: '/products/fistic-american.jpg' },
+  { id: 'miez-fistic', name: 'Miez de fistic', category: 'Nuci', priceLei: 200, baseGrams: 250, stepGrams: 250, imageUrl: '/products/miez-fistic.jpg' },
+  { id: 'nuci-braziliene', name: 'Nuci braziliene', category: 'Nuci', priceLei: 160, baseGrams: 250, stepGrams: 250, imageUrl: '/products/nuci-braziliene.jpg' },
 
   // Miere
-  { id: 'miere-salcam', name: 'Miere de salcâm 2026', category: 'Miere', priceLei: 170, baseGrams: 1000, stepGrams: 500 },
+  { id: 'miere-salcam', name: 'Miere de salcâm', category: 'Miere', priceLei: 170, baseGrams: 1000, stepGrams: 500 },
 
   // Fructe uscate
-  { id: 'cernosliv', name: 'Prune uscate', category: 'Fructe uscate', priceLei: 90, baseGrams: 1000, stepGrams: 500 },
-  { id: 'caise-uscate-portocalii', name: 'Caise uscate portocalii', category: 'Fructe uscate', priceLei: 300, baseGrams: 1000, stepGrams: 500 },
-  { id: 'caise-uscate-brune', name: 'Caise uscate brune', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
+  { id: 'cernosliv', name: 'Prune uscate (Cernosliv)', category: 'Fructe uscate', priceLei: 90, baseGrams: 1000, stepGrams: 500 },
+  { id: 'caise-uscate-portocalii', name: 'Caise uscate (Curaga galbenă)', category: 'Fructe uscate', priceLei: 300, baseGrams: 1000, stepGrams: 500 },
+  { id: 'caise-uscate-brune', name: 'Caise uscate (Curaga brună)', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
   { id: 'stafide-negre', name: 'Stafide negre', category: 'Fructe uscate', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
-  { id: 'stafide-deschise', name: 'Stafide deschise', category: 'Fructe uscate', priceLei: 150, baseGrams: 1000, stepGrams: 500 },
+  { id: 'stafide-deschise', name: 'Stafide gold', category: 'Fructe uscate', priceLei: 150, baseGrams: 1000, stepGrams: 500 },
   { id: 'curmale-regale', name: 'Curmale regale', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
   { id: 'curmale-tunis', name: 'Curmale Tunis', category: 'Fructe uscate', priceLei: 130, baseGrams: 1000, stepGrams: 500 },
-  { id: 'curmale-mazafati', name: 'Curmale Mazafati', category: 'Fructe uscate', priceLei: 55, baseGrams: 1, stepGrams: 1, priceUnitLabel: 'pachet', quantityUnit: 'pachet' },
+  { id: 'curmale-mazafati', name: 'Curmale Mazafati', category: 'Fructe uscate', priceLei: 55, baseGrams: 1, stepGrams: 1, priceUnitLabel: 'cutie', quantityUnit: 'pachet' },
+  { id: 'curmale-siwi', name: 'Curmale Siwi', category: 'Fructe uscate', priceLei: 140, baseGrams: 1000, stepGrams: 500 },
   { id: 'mango-uscat', name: 'Mango uscat', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
-  { id: 'ananas-uscat', name: 'Ananas uscat', category: 'Fructe uscate', priceLei: 270, baseGrams: 1000, stepGrams: 500 },
-  { id: 'zamos-uscat', name: 'Pepene galben uscat', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
-  { id: 'smochine-uscate', name: 'Smochine uscate', category: 'Fructe uscate', priceLei: 250, baseGrams: 1000, stepGrams: 500 },
+  { id: 'jackfruit-uscat', name: 'Jackfruit uscat', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
+  { id: 'slaisuri-cocos', name: 'Felii de cocos', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
+  { id: 'zamos-uscat', name: 'Pepene galben uscat (zamos)', category: 'Fructe uscate', priceLei: 320, baseGrams: 1000, stepGrams: 500 },
+  { id: 'smochine-uscate', name: 'Smochine uscate (Injir)', category: 'Fructe uscate', priceLei: 250, baseGrams: 1000, stepGrams: 500 },
   { id: 'cuburi-cocos', name: 'Cuburi de cocos', category: 'Fructe uscate', priceLei: 200, baseGrams: 1000, stepGrams: 500 },
   { id: 'rachitele', name: 'Răchițele uscate', category: 'Fructe uscate', priceLei: 200, baseGrams: 1000, stepGrams: 500 },
   { id: 'visina-uscata', name: 'Vișine uscate', category: 'Fructe uscate', priceLei: 350, baseGrams: 1000, stepGrams: 500 },
   { id: 'cipsuri-banane', name: 'Chipsuri de banane', category: 'Fructe uscate', priceLei: 60, baseGrams: 300, stepGrams: 300 },
   { id: 'cipsuri-mere', name: 'Chipsuri de mere', category: 'Fructe uscate', priceLei: 60, baseGrams: 150, stepGrams: 150 },
-
-  // Conserve
-  { id: 'visina-suc-propriu', name: 'Vișine în suc propriu', category: 'Conserve', priceLei: 250, baseGrams: 1, stepGrams: 1, priceUnitLabel: 'borcan 3 L', quantityUnit: 'borcan' },
 
   // Semințe
   { id: 'mix-4-seminte', name: 'Mix 4 semințe', category: 'Semințe', priceLei: 30, baseGrams: 200, stepGrams: 200 },
@@ -82,11 +78,12 @@ export const products: Product[] = [
   { id: 'quinoa', name: 'Quinoa albă', category: 'Semințe', priceLei: 150, baseGrams: 1000, stepGrams: 500 },
 
   // Mixuri
-  { id: 'mix-nuci-fructe-seminte', name: 'Mix: migdale, caju, nuci grecești, alune de pădure, nuci braziliene, răchițele, vișine, stafide și semințe de dovleac', category: 'Mix', priceLei: 75, baseGrams: 250, stepGrams: 250 },
+  { id: 'mix-nuci-fructe-seminte', name: 'Mix: migdale, caju, nuci grecești, macadamia, alune, stafide, vișine, răchițele și semințe de dovleac', category: 'Mix', priceLei: 75, baseGrams: 250, stepGrams: 250 },
   { id: 'mix-caju-rachitele', name: 'Mix Caju + Răchițele', category: 'Mix', priceLei: 65, baseGrams: 250, stepGrams: 250 },
+  { id: 'mix-fructe-uscate', name: 'Mix fructe uscate: caise, smochine și curmale', category: 'Mix', priceLei: 90, baseGrams: 300, stepGrams: 300 },
 
   // Cafea boabe
-  { id: 'marzotto-expresso-bar-grani', name: 'Marzotto Expresso Bar Grani', category: 'Cafea boabe', priceLei: 350, baseGrams: 1000, stepGrams: 500 },
+  { id: 'marzotto-expresso-bar-grani', name: 'Marzotto Expresso Bar Grand', category: 'Cafea boabe', priceLei: 350, baseGrams: 1000, stepGrams: 500 },
 
   // Olive conservate — producător Grecia
   { id: 'olive-cu-samburi', name: 'Olive cu sâmburi', category: 'Olive conservate', priceLei: 100, baseGrams: 1, stepGrams: 1, priceUnitLabel: 'borcan 720 g', quantityUnit: 'borcan' },
@@ -99,16 +96,26 @@ export const products: Product[] = [
   { id: 'mix-bomboane', name: 'Mix bomboane', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
   { id: 'prune-ciocolata', name: 'Prune în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
   { id: 'finic-nuci-ciocolata', name: 'Curmale cu nuci în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
-  { id: 'caise-ciocolata', name: 'Caise uscate în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
-  { id: 'banana-ciocolata', name: 'Banane în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
+  { id: 'caise-ciocolata', name: 'Caise cu nuci în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
+  { id: 'mango-ciocolata', name: 'Mango în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
+  { id: 'smochine-ciocolata', name: 'Smochine în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
+  { id: 'cocos-ciocolata', name: 'Cocos în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
   { id: 'martipan', name: 'Marțipan', category: 'Bomboane', priceLei: 200, baseGrams: 1000, stepGrams: 500 },
   { id: 'caramel-sarat', name: 'Caramel sărat', category: 'Bomboane', priceLei: 200, baseGrams: 1000, stepGrams: 500 },
-  { id: 'negresa-migdale', name: 'Brownie cu migdale', category: 'Bomboane', priceLei: 200, baseGrams: 1000, stepGrams: 500 },
+  { id: 'negresa-migdale', name: 'Negresă cu migdale', category: 'Bomboane', priceLei: 200, baseGrams: 1000, stepGrams: 500 },
 
   // Drajeuri
-  { id: 'alune-ciocolata-lapte', name: 'Alune de pădure în ciocolată cu lapte', category: 'Drajeuri', priceLei: 90, baseGrams: 250, stepGrams: 250 },
   { id: 'migdale-ciocolata-lapte', name: 'Migdale în ciocolată cu lapte', category: 'Drajeuri', priceLei: 90, baseGrams: 250, stepGrams: 250 },
   { id: 'inimioare-ciocolata-colorate', name: 'Inimioare multicolore din ciocolată', category: 'Drajeuri', priceLei: 50, baseGrams: 250, stepGrams: 250 },
+];
+
+// Numai pentru afișarea și editarea explicită a comenzilor vechi.
+export const retiredCatalogProducts: Product[] = [
+  { id: 'miez-macadamia', name: 'Miez de macadamia', category: 'Nuci', priceLei: 150, baseGrams: 250, stepGrams: 500 },
+  { id: 'ananas-uscat', name: 'Ananas uscat', category: 'Fructe uscate', priceLei: 270, baseGrams: 1000, stepGrams: 500 },
+  { id: 'visina-suc-propriu', name: 'Vișine în suc propriu', category: 'Conserve', priceLei: 250, baseGrams: 1, stepGrams: 1, priceUnitLabel: 'borcan 3 L', quantityUnit: 'borcan' },
+  { id: 'banana-ciocolata', name: 'Banane în ciocolată', category: 'Bomboane', priceLei: 180, baseGrams: 1000, stepGrams: 500 },
+  { id: 'alune-ciocolata-lapte', name: 'Alune de pădure în ciocolată cu lapte', category: 'Drajeuri', priceLei: 90, baseGrams: 250, stepGrams: 250 },
 ];
 
 export function linePrice(product: Product, amount: number) {
