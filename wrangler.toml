@@ -1,3 +1,9 @@
 name = "comanda-bunatati"
 compatibility_date = "2025-09-01"
 pages_build_output_dir = "dist"
+
+# Private Telegram subscriber registry, production only. No secrets in source.
+[[env.production.d1_databases]]
+binding = "TELEGRAM_DB"
+database_name = "bunatati-telegram-private"
+database_id = "24bff06d-bfaa-4251-a09a-f8ee6ba9bb7a"
