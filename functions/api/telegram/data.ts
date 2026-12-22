@@ -32,7 +32,7 @@ async function request(url: string, init?: RequestInit) {
  return response.json();
 }
 const key = encodeURIComponent(FIREBASE_API_KEY);
-export async function setting(name: 'orderSchedule' | 'publicStatuses' | 'publicStats' | 'miaCollector' | 'miaPayment') {
+export async function setting(name: 'orderSchedule' | 'publicStatuses' | 'publicStats') {
  const body = await request(FIRESTORE + '/settings/' + name + '?key=' + key) as Document;
  return row(body.fields);
 }
@@ -75,18 +75,31 @@ export function productLine(p: Product) {
  return '• ' + clean(p.name, 140) + ' · ' + priceLabel(product) + ' · pas ' + quantityLabel(product, p.stepGrams);
 }
 export const isReaderConfigured = (env: Env) => Boolean(env.TELEGRAM_FIREBASE_READER_EMAIL && env.TELEGRAM_FIREBASE_READER_PASSWORD && env.TELEGRAM_FIREBASE_READER_UID);
+async function readerToken(env:Env){
+ if(!isReaderConfigured(env))throw Error('Cont de citire neconfigurat');
+ const login=await request('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+key,{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({email:env.TELEGRAM_FIREBASE_READER_EMAIL,password:env.TELEGRAM_FIREBASE_READER_PASSWORD,returnSecureToken:true}),
+ }) as {idToken?:string;localId?:string};
+ if(!login.idToken||login.localId!==env.TELEGRAM_FIREBASE_READER_UID)throw Error('Cont indisponibil');
+ return login.idToken;
+}
 export async function privateOrders(env: Env) {
- const [schedule, login] = await Promise.all([
-  setting('orderSchedule'),
-  request('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+key, {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({email:env.TELEGRAM_FIREBASE_READER_EMAIL,password:env.TELEGRAM_FIREBASE_READER_PASSWORD,returnSecureToken:true}),
-  }) as Promise<{idToken?:string;localId?:string}>,
- ]);
- if (!login.idToken || !login.localId || login.localId !== env.TELEGRAM_FIREBASE_READER_UID || typeof schedule.roundId !== 'string' || !schedule.roundId)
-  throw Error('Cont sau rundă indisponibilă');
+ const [schedule,token]=await Promise.all([setting('orderSchedule'),readerToken(env)]);
+ if(typeof schedule.roundId!=='string'||!schedule.roundId)throw Error('Rundă indisponibilă');
+ const readCollector=async()=>{
+   for(const name of ['miaCollector','miaPayment']){
+     const params=new URLSearchParams({key:FIREBASE_API_KEY});
+     for(const field of ['paymentLink','name','recipientName'])params.append('mask.fieldPaths',field);
+     const r=await fetch(FIRESTORE+'/settings/'+name+'?'+params,{cache:'no-store',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(4000)});
+     if(r.status===404)continue;
+     if(!r.ok)throw Error('Setări MIA indisponibile');
+     return row((await r.json() as Document).fields);
+   }
+   return null;
+ };
  const response = await request(FIRESTORE + ':runQuery?key=' + key, {
-  method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer ' + login.idToken},
+  method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer ' + token},
   body:JSON.stringify({structuredQuery:{
    from:[{collectionId:'groupOrders'}],
    where:{fieldFilter:{field:{fieldPath:'roundId'},op:'EQUAL',value:{stringValue:schedule.roundId}}},
@@ -101,5 +114,5 @@ export async function privateOrders(env: Env) {
    const total = netOrderBani(order), received = receivedOrderBani(order);
    return {gross:grossOrderBani(order),discount:orderDiscountBani(order),phone:normalizedOrderPhone(typeof x.phone==='string'?x.phone:''),supplierConfirmed:typeof x.supplierConfirmedKey==='string'&&x.supplierConfirmedKey===supplierSignature({...order,items:Array.isArray(x.items)?x.items as GroupableItem[]:[]}),code:order.id,name:clean(x.customerName,74)||'Colegul',status:clean(x.status,45)||'Trimisă', total, received, items:Array.isArray(x.items)?x.items:[]};
  }).sort((a,b)=>a.name.localeCompare(b.name,'ro')||a.code.localeCompare(b.code));
- return {roundId:schedule.roundId,closed:schedule.closed===true,schedule,label:clean(schedule.roundLabel)||clean(schedule.roundId), orders, limited:response.filter(x=>x.document).length>500};
+ return {readCollector,roundId:schedule.roundId,closed:schedule.closed===true,schedule,label:clean(schedule.roundLabel)||clean(schedule.roundId), orders, limited:response.filter(x=>x.document).length>500};
 }

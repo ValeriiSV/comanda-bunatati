@@ -61,7 +61,10 @@ service cloud.firestore {
     }
 
     match /settings/{settingId} {
-      allow read: if true;
+      // Collection listing must not bypass the private payment documents.
+      allow get: if !(settingId in ['miaCollector', 'miaPayment'])
+        || isAdmin() || isTelegramReader();
+      allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }
 

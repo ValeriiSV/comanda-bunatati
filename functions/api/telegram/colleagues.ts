@@ -43,8 +43,7 @@ export async function personalPayment(env:Env,phone:string){
  else if(rest===0)lines.push('✅ Nu mai ai nimic de achitat.');
  else {
   let collector:Record<string,unknown>|null=null;
-  try{collector=await setting('miaCollector');}catch{}
-  if(!collector)try{collector=await setting('miaPayment');}catch{}
+  try{collector=await snapshot.readCollector();}catch{}
   const link=validMia(collector?.paymentLink);
   if(link)lines.push('Achită prin MIA: '+link,'Verifică destinatarul'+(clean(collector?.name||collector?.recipientName)?': '+clean(collector?.name||collector?.recipientName):'')+' și introdu exact restul afișat.');
   else lines.push('Linkul MIA nu este configurat. Cere-l lui Valera.');
