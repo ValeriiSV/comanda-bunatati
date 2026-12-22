@@ -5,6 +5,7 @@ import { useOrderSchedule } from '@/hooks/useOrderSchedule';
 import { usePublicOrderMeta } from '@/hooks/usePublicOrderMeta';
 
 const ORDER_URL = 'https://comanda-bunatati.pages.dev';
+const TELEGRAM_URL = 'https://t.me/svbinace_bot';
 
 function formatDate(value?: string, time?: string) {
   if (!value) return 'va fi anunțat';
@@ -49,6 +50,8 @@ export default function ViberCampaignPanel() {
         : '',
       info ? `ℹ️ ${info}` : '',
       '',
+      '🤖 Bot Telegram – suma de achitat și notificări:',
+      TELEGRAM_URL,
       '👉 Comandă aici:',
     ].filter(Boolean).join('\n');
   }, [
@@ -96,7 +99,7 @@ export default function ViberCampaignPanel() {
         <textarea
           readOnly
           value={previewMessage}
-          className="mt-5 min-h-72 w-full resize-none rounded-2xl border bg-[#f7faf4] p-4 text-sm leading-6"
+          className="mt-5 min-h-80 w-full resize-none rounded-2xl border bg-[#f7faf4] p-4 text-sm leading-6"
         />
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -112,14 +115,14 @@ export default function ViberCampaignPanel() {
         </div>
 
         <p className="mt-3 text-xs leading-5 text-[#87928c]">
-          Pe iPhone, „Trimite în Viber” deschide meniul nativ de distribuire. Alege Viber de acolo; linkul este transmis separat și nu mai poate fi tăiat de schema viber://.
+          Pe iPhone, „Trimite în Viber” deschide meniul nativ de distribuire. Alege Viber de acolo; linkul de comandă este transmis separat, iar linkul botului Telegram este inclus în text.
         </p>
       </section>
 
       <aside className="rounded-[26px] bg-gradient-to-br from-[#173d2c] to-[#315b32] p-5 text-white">
         <Send className="size-8" />
         <h3 className="mt-4 font-serif text-2xl font-semibold">Trimite exact când contează</h3>
-        <p className="mt-2 text-sm leading-6 text-white/70">Mesajul și linkul sunt acum distribuite separat, pentru compatibilitate mai bună cu Viber pe iPhone.</p>
+        <p className="mt-2 text-sm leading-6 text-white/70">Anunțul include automat linkul botului Telegram și linkul de comandă, pentru distribuire în Viber.</p>
         <div className="mt-5 space-y-2 text-sm">
           <div className="rounded-2xl bg-white/10 p-3">🟢 Deschidere comandă</div>
           <div className="rounded-2xl bg-white/10 p-3">⏰ Reminder 24h</div>
