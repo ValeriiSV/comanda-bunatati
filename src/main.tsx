@@ -31,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/admin/praguri" element={<AdminPage />} />
           <Route path="/admin/program" element={<AdminPage />} />
           <Route path="/admin/viber" element={<AdminPage />} />
+          <Route path="/admin/telegram" element={<AdminPage />} />
           <Route path="/admin/plati" element={<AdminPage />} />
           <Route path="/admin/furnizor" element={<AdminPage />} />
           <Route path="/admin/clienti" element={<AdminPage />} />

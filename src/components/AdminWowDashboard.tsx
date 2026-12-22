@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from 'react';
 import { BarChart3, CheckCircle2, PackageCheck, RefreshCw, ShoppingBag, Truck, Users, WalletCards } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -200,12 +200,12 @@ export default function AdminWowDashboard() {
   if (!authorized) return null;
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="manager-dashboard space-y-5">
+      <div className="manager-dashboard-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#8b6b3f]">Control center</p>
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#8b6b3f]">CENTRUL DE CONTROL</p>
           <h2 className="font-serif text-3xl font-semibold">{activeRound.roundLabel}</h2>
-          <p className="mt-1 text-sm text-[#74837b]">Doar sumar. Administrarea se face din meniurile dedicate.</p>
+          <p className="mt-1 text-sm text-[#74837b]">Urmărește runda, de la prima comandă până la predare.</p>
         </div>
         <Button variant="outline" onClick={() => void load()} disabled={busy}>
           <RefreshCw className={busy ? 'animate-spin' : ''} /> Actualizează
@@ -214,42 +214,60 @@ export default function AdminWowDashboard() {
 
       {error && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      <section className="rounded-[24px] border bg-white p-5"><h3 className="font-serif text-xl font-semibold">Notificări operaționale</h3><div className="mt-3 space-y-2 text-sm">{!supplierDone&&orderCount>0&&<Link className="block rounded-xl border p-3" to="/admin/furnizor">Produse în așteptarea confirmării furnizorului →</Link>}{roundClosed&&stats.unpaid>0&&<Link className="block rounded-xl border p-3" to="/admin/plati">{stats.unpaid} clienți cu rest de achitat →</Link>}{stats.ready>0&&<Link className="block rounded-xl border p-3" to="/admin/pregatire">{stats.ready} comenzi gata de ridicare →</Link>}{(orderCount===0||step===5)&&<p>Nu există acțiuni urgente pentru runda curentă.</p>}</div></section>
-      <section className="rounded-[24px] border bg-white p-5"><h3 className="font-serif text-xl font-semibold">Fluxul rundei</h3><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{stepLabels.map((label,i)=><div key={label} className="rounded-xl border p-3 text-sm"><span className="block text-xs">{i<step?'✓ Finalizat':i===step?'● În curs':'○ Urmează'}</span><strong>{label}</strong></div>)}</div><Link className="mt-3 inline-flex rounded-xl bg-[#173d2c] px-4 py-3 text-sm font-semibold text-white" to={nextLinks[step]}>{step===5?'Vezi raportul financiar':step===0?'Deschide programul':stepLabels[step]}</Link></section>
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#173d2c] to-[#315b32] p-5 text-white shadow-lg sm:p-7">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-14 size-52 rounded-full border-[25px] border-white/5"/>
-        <p className="text-sm font-medium text-white/70">Valoarea finală a comenzilor</p>
-        <strong className="mt-2 block text-4xl font-semibold tracking-tight tabular-nums">{lei(stats.totalBani)} <span className="text-xl text-white/65">MDL</span></strong>
-        {stats.discountBani>0&&<p className="mt-2 text-xs text-white/75">Reduceri acordate: {lei(stats.discountBani)} lei</p>}
-        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/15 pt-4">
-          <div><p className="text-xs text-white/65">Încasat</p><strong className="mt-1 block text-xl tabular-nums">{lei(stats.paidBani)} lei</strong></div>
-          <div><p className="text-xs text-white/65">Rest de încasat</p><strong className="mt-1 block text-xl text-[#f4cf93] tabular-nums">{lei(stats.totalBani-stats.paidBani)} lei</strong></div>
+      <div className="manager-hero-premium">
+        <div className="manager-hero-art" aria-hidden="true"><span/><span/><span/></div>
+        <div className="manager-hero-copy">
+          <div className="manager-hero-tag"><span className={roundClosed ? 'manager-dot manager-dot--closed':'manager-dot'}/>{roundClosed?'Rundă închisă':'Rundă activă'}</div>
+          <p className="manager-hero-kicker">VALOAREA FINALĂ A COMENZILOR</p>
+          <strong className="manager-hero-total tabular-nums">{lei(stats.totalBani)} <span>MDL</span></strong>
+          {stats.discountBani>0&&<p className="manager-discount-summary">Reduceri acordate: {lei(stats.discountBani)} lei</p>}
+          <div className="manager-hero-finance">
+            <div><p>Încasat</p><strong>{lei(stats.paidBani)} <small>lei</small></strong></div>
+            <div><p>Rest de încasat</p><strong>{lei(stats.totalBani-stats.paidBani)} <small>lei</small></strong></div>
+          </div>
+        </div>
+        <div className="manager-hero-progress">
+          <div className="manager-ring-stage" role="progressbar" aria-label="Progresul pregătirii" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}>
+            <div className="manager-ring-shadow" aria-hidden="true"/>
+            <div className="manager-ring-orbit" aria-hidden="true"/>
+            <div className="manager-ring-depth" aria-hidden="true"/>
+            <div className="manager-ring" style={{'--manager-progress-angle': `${Math.min(100,Math.max(0,completion))*3.6}deg`} as CSSProperties} aria-hidden="true"/>
+            <span className="manager-ring-value" aria-hidden="true"><strong>{completion}%</strong><small>PREGĂTIRE</small></span>
+          </div>
+          <p>{stats.ready+stats.delivered} din {orderCount} comenzi pregătite sau predate</p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="manager-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat icon={<Users />} label="Comenzi unice" value={String(orderCount)} />
         <Stat icon={<PackageCheck />} label="Gata de ridicare" value={String(stats.ready)} />
         <Stat icon={<Truck />} label="Predate" value={String(stats.delivered)} />
         <Stat icon={<WalletCards />} label="Cu rest de plată" value={String(stats.unpaid)} />
       </div>
-      <section className="rounded-[24px] border bg-white p-5">
-        <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Progresul pregătirii</h3><strong className="text-xl tabular-nums">{completion}%</strong></div>
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#e8efe3]" role="progressbar" aria-label="Progresul pregătirii" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}><div className="manager-progress h-full rounded-full bg-[#63865d]" style={{width:`${completion}%`}}/></div>
-        <p className="mt-2 text-xs text-[#74837b]">{stats.ready+stats.delivered} din {orderCount} comenzi pregătite sau predate</p>
+      <section className="manager-flow-panel rounded-[24px] border bg-white p-5">
+        <p className="manager-panel-kicker">ETAPELE COMENZII</p><h3 className="font-serif text-xl font-semibold">Fluxul rundei</h3>
+        <div className="manager-flow-grid mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+          {stepLabels.map((label,i)=><div key={label} className="manager-flow-step rounded-xl border p-3 text-sm" data-state={i<step?'done':i===step?'current':'next'}>
+            <span className="manager-flow-number">{String(i+1).padStart(2,'0')}</span>
+            <span className="manager-flow-state">{i<step?'✓ Finalizat':i===step?'● În curs':'○ Urmează'}</span>
+            <strong>{label}</strong>
+          </div>)}
+        </div>
+        <Link className="manager-next-link mt-4 inline-flex rounded-xl bg-[#173d2c] px-4 py-3 text-sm font-semibold text-white" to={nextLinks[step]}>{step===5?'Vezi raportul financiar':step===0?'Deschide programul':stepLabels[step]} <span aria-hidden="true">→</span></Link>
       </section>
+      <section className="manager-alert-panel rounded-[24px] border bg-white p-5"><p className="manager-panel-kicker">CE NECESITĂ ATENȚIE</p><h3 className="font-serif text-xl font-semibold">Notificări operaționale</h3><div className="mt-3 space-y-2 text-sm">{!supplierDone&&orderCount>0&&<Link className="block rounded-xl border p-3" to="/admin/furnizor">Produse în așteptarea confirmării furnizorului →</Link>}{roundClosed&&stats.unpaid>0&&<Link className="block rounded-xl border p-3" to="/admin/plati">{stats.unpaid} clienți cu rest de achitat →</Link>}{stats.ready>0&&<Link className="block rounded-xl border p-3" to="/admin/pregatire">{stats.ready} comenzi gata de ridicare →</Link>}{(orderCount===0||step===5)&&<p>Nu există acțiuni urgente pentru runda curentă.</p>}</div></section>
 
       <div className="manager-two-columns">
-        <section className="rounded-[26px] border bg-white p-5">
+        <section className="manager-chart-card rounded-[26px] border bg-white p-5">
           <div className="mb-4 flex items-center gap-2"><BarChart3 className="size-5" /><h3 className="font-serif text-xl font-semibold">Top produse</h3></div><div className="mb-4 flex flex-wrap gap-2"><Button size="sm" variant={chartMode==="amount"?"default":"outline"} onClick={()=>setChartMode("amount")}>Valoare</Button><Button size="sm" variant={chartMode==="count"?"default":"outline"} onClick={()=>setChartMode("count")}>Poziții comandate</Button></div>
           {topProducts.length ? <div className="space-y-3">{topProducts.map((product) => (
             <div key={product.name}>
               <div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate">{product.name}</span><strong>{chartMode==='amount'?lei(product.bani)+' lei':product.count+' poziții'}</strong></div>
-              <div className="h-2 overflow-hidden rounded-full bg-[#dfe8dc]"><div className="manager-progress h-full rounded-full bg-[#63865d]" style={{ width: `${Math.max(8, (chartMode==='amount'?product.bani:product.count) / maxTop * 100)}%` }} /></div>
+              <div className="manager-chart-track h-2 overflow-hidden rounded-full bg-[#dfe8dc]"><div className="manager-progress h-full rounded-full bg-[#63865d]" style={{ width: `${Math.max(8, (chartMode==='amount'?product.bani:product.count) / maxTop * 100)}%` }} /></div>
             </div>
           ))}</div> : <p className="text-sm text-[#74837b]">Încă nu sunt comenzi în runda curentă.</p>}
         </section>
 
-        <section className="rounded-[26px] border bg-white p-5">
+        <section className="manager-chart-card rounded-[26px] border bg-white p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div><h3 className="font-serif text-xl font-semibold">Fluxul comenzilor</h3><p className="text-xs text-[#74837b]">Situație pe stadii, fără editare aici.</p></div>
             <Truck className="size-5 text-[#607269]" />
@@ -278,10 +296,21 @@ export default function AdminWowDashboard() {
   );
 }
 
+function moveStat(event:PointerEvent<HTMLElement>){
+  if(event.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const b=event.currentTarget.getBoundingClientRect();
+  const x=(event.clientX-b.left)/b.width-.5,y=(event.clientY-b.top)/b.height-.5;
+  event.currentTarget.style.setProperty('--stat-x',`${-y*8}deg`);
+  event.currentTarget.style.setProperty('--stat-y',`${x*8}deg`);
+}
+function clearStat(event:PointerEvent<HTMLElement>){
+  event.currentTarget.style.removeProperty('--stat-x');
+  event.currentTarget.style.removeProperty('--stat-y');
+}
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return <div className="manager-stat rounded-[24px] border bg-white p-4 sm:p-5"><div className="mb-3 flex size-10 items-center justify-center rounded-2xl bg-[#edf3e8] text-[#315b32]">{icon}</div><p className="text-xs uppercase tracking-[.08em] text-[#7b8981]">{label}</p><strong className="mt-1 block font-serif text-3xl tabular-nums">{value}</strong></div>;
+  return <div className="manager-stat manager-kpi rounded-[24px] border bg-white p-4 sm:p-5" onPointerMove={moveStat} onPointerLeave={clearStat}><div className="manager-kpi-icon mb-3 flex size-10 items-center justify-center rounded-2xl bg-[#edf3e8] text-[#315b32]">{icon}</div><p className="text-xs uppercase tracking-[.08em] text-[#7b8981]">{label}</p><strong className="mt-1 block font-serif text-3xl tabular-nums">{value}</strong></div>;
 }
 
 function QuickLink({ to, icon, title, text }: { to: string; icon: React.ReactNode; title: string; text: string }) {
-  return <Link to={to} className="rounded-2xl border bg-[#f7faf4] p-4 transition hover:border-[#bfcfbb] hover:bg-[#eef4e9]"><div className="flex items-center gap-2 font-semibold">{icon}{title}</div><p className="mt-1 text-xs text-[#74837b]">{text}</p></Link>;
+  return <Link to={to} className="manager-quick-link rounded-2xl border bg-[#f7faf4] p-4 transition hover:border-[#bfcfbb] hover:bg-[#eef4e9]"><div className="flex items-center gap-2 font-semibold">{icon}{title}</div><p className="mt-1 text-xs text-[#74837b]">{text}</p></Link>;
 }

@@ -14,7 +14,7 @@ import {
   ShoppingBag,
   Target,
   WalletCards,
-  ClipboardCheck, Users, BarChart3, History, Moon, Sun, ChevronRight,
+  ClipboardCheck, Users, BarChart3, History, Moon, Sun, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Send,
 } from 'lucide-react';
 
 export type AdminSection =
@@ -25,51 +25,49 @@ export type AdminSection =
   | 'goals'
   | 'schedule'
   | 'campaign'
+  | 'telegram'
   | 'payments'
   | 'settings' | 'supplier' | 'clients' | 'finance' | 'history';
 
 const navScrollKey = 'bunatati-manager-sidebar-scroll-v1';
 
 const navigationGroups = [
-  {
-    label: 'Privire generală',
-    items: [
-      { section: 'dashboard', to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    ],
-  },
-  {
-    label: 'Comenzi',
-    items: [
-      { section: 'orders', to: '/admin/comenzi', label: 'Comenzi', icon: ShoppingBag },
-      { section: 'supplier', to: '/admin/furnizor', label: 'Furnizor', icon: ClipboardCheck },
-      { section: 'clients', to: '/admin/clienti', label: 'Clienți', icon: Users },
-      { section: 'packing', to: '/admin/pregatire', label: 'Pregătire & ridicare', icon: ScanLine },
-    ],
-  },
-  {
-    label: 'Catalog',
-    items: [
-      { section: 'products', to: '/admin/produse', label: 'Produse', icon: Package },
-      { section: 'goals', to: '/admin/praguri', label: 'Praguri colective', icon: Target },
-    ],
-  },
-  {
-    label: 'Comunicare',
-    items: [
-      { section: 'schedule', to: '/admin/program', label: 'Program', icon: CalendarClock },
-      { section: 'campaign', to: '/admin/viber', label: 'Campanie Viber', icon: MessageCircle },
-    ],
-  },
-  {
-    label: 'Finanțe & sistem',
-    items: [
-      { section: 'payments', to: '/admin/plati', label: 'Plăți / MIA', icon: WalletCards },
-      { section: 'finance', to: '/admin/finante', label: 'Finanțe', icon: BarChart3 },
-      { section: 'history', to: '/admin/istoric', label: 'Istoric', icon: History },
-      { section: 'settings', to: '/admin/setari', label: 'Setări', icon: Settings },
-    ],
-  },
+  { id:'overview', label:'Privire generală', items:[
+    { section:'dashboard', to:'/admin', label:'Dashboard', icon:LayoutDashboard, end:true },
+  ]},
+  { id:'round', label:'01 · Runda de comandă', items:[
+    { section:'schedule', to:'/admin/program', label:'Program și termen', icon:CalendarClock },
+    { section:'goals', to:'/admin/praguri', label:'Praguri colective', icon:Target },
+  ]},
+  { id:'operations', label:'02 · Operațiuni', items:[
+    { section:'orders', to:'/admin/comenzi', label:'Comenzi', icon:ShoppingBag },
+    { section:'supplier', to:'/admin/furnizor', label:'Furnizor', icon:ClipboardCheck },
+    { section:'packing', to:'/admin/pregatire', label:'Pregătire & ridicare', icon:ScanLine },
+    { section:'clients', to:'/admin/clienti', label:'Clienți', icon:Users },
+  ]},
+  { id:'catalog', label:'03 · Catalog', items:[
+    { section:'products', to:'/admin/produse', label:'Produse', icon:Package },
+  ]},
+  { id:'communication', label:'04 · Comunicare', items:[
+    { section:'campaign', to:'/admin/viber', label:'Campanie Viber', icon:MessageCircle },
+    { section:'telegram', to:'/admin/telegram', label:'Telegram', icon:Send },
+  ]},
+  { id:'finance', label:'05 · Finanțe', items:[
+    { section:'payments', to:'/admin/plati', label:'Plăți / MIA', icon:WalletCards },
+    { section:'finance', to:'/admin/finante', label:'Reconciliere', icon:BarChart3 },
+  ]},
+  { id:'system', label:'06 · Sistem', items:[
+    { section:'history', to:'/admin/istoric', label:'Istoric', icon:History },
+    { section:'settings', to:'/admin/setari', label:'Setări', icon:Settings },
+  ]},
 ] as const;
+
+const railKey = 'bunatati-manager-compact-v1';
+const groupKey = 'bunatati-manager-groups-v1';
+function readCollapsed(): string[] {
+  try { const value=JSON.parse(localStorage.getItem(groupKey)||'[]'); return Array.isArray(value)?value.filter(v=>typeof v==='string'):[]; }
+  catch { return []; }
+}
 
 const sectionCopy: Record<AdminSection, { eyebrow: string; title: string; description: string }> = {
   dashboard: { eyebrow: 'Privire de ansamblu', title: 'Dashboard', description: 'Cifrele importante și starea rundei curente.' },
@@ -79,6 +77,7 @@ const sectionCopy: Record<AdminSection, { eyebrow: string; title: string; descri
   goals: { eyebrow: 'Catalog', title: 'Praguri colective', description: 'Setează pragul informativ în kilograme pentru rundă.' },
   schedule: { eyebrow: 'Runda de comandă', title: 'Program și termen', description: 'Deschide sau închide runda și configurează termenul.' },
   campaign: { eyebrow: 'Comunicare', title: 'Campanie Viber', description: 'Generează și distribuie mesajul rundei în grupul colegilor.' },
+  telegram: { eyebrow:'Comunicare', title:'Telegram', description:'Configurarea botului și notificările pentru colegi.' },
   payments: { eyebrow: 'Încasări', title: 'Plăți și MIA', description: 'Unicul loc pentru beneficiarul și datele de plată MIA.' },
   supplier: {eyebrow:'Operațiuni',title:'Furnizor',description:'Verifică disponibilitatea și cantitățile.'},
   clients: {eyebrow:'Clienți',title:'Baza de clienți',description:'Istoricul comenzilor și reducerilor.'},
@@ -99,6 +98,12 @@ export default function AdminLayout({
   const copy = sectionCopy[section];
   const [theme,setTheme]=useState(()=>localStorage.getItem('manager-theme')||'auto');
   const cycleTheme=()=>{const next=theme==='auto'?'dark':theme==='dark'?'light':'auto';setTheme(next);localStorage.setItem('manager-theme',next);};
+  const [compact,setCompact]=useState(()=>{try{return localStorage.getItem(railKey)==='1'}catch{return false}});
+  const [collapsed,setCollapsed]=useState<string[]>(readCollapsed);
+  const activeGroup = navigationGroups.find(g=>g.items.some(i=>i.section===section))?.id;
+  const toggleCompact = () => setCompact(v=>{const next=!v;try{localStorage.setItem(railKey,next?'1':'0')}catch{}return next});
+  const toggleGroup = (id:string) => setCollapsed(v=>{const next=v.includes(id)?v.filter(x=>x!==id):[...v,id];try{localStorage.setItem(groupKey,JSON.stringify(next))}catch{}return next});
+  useEffect(()=>{if(activeGroup)setCollapsed(v=>v.includes(activeGroup)?v.filter(x=>x!==activeGroup):v)},[activeGroup]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const menuDialog = useRef<HTMLDialogElement>(null);
@@ -156,23 +161,24 @@ export default function AdminLayout({
     { section: 'payments', to: '/admin/plati', label: 'Plăți', icon: WalletCards },
   ] as const;
   const secondaryGroups = navigationGroups.map(group => ({
-    label: group.label,
+    id:group.id, label: group.label,
     items: [...group.items].filter(item => !mobileTabs.some(tab => tab.section === item.section)),
   })).filter(group => group.items.length);
   const secondaryActive = secondaryGroups.some(group => group.items.some(item => item.section === section));
 
   return (
-    <main data-manager-theme={theme} className="manager-shell min-h-screen bg-[#f2f5ed] text-[#173d2c]">
+    <main data-manager-theme={theme} data-manager-compact={compact ? "true" : "false"} className="manager-shell manager-premium min-h-screen bg-[#f2f5ed] text-[#173d2c]">
       <div className="manager-frame grid min-h-screen w-full min-w-0">
         <aside className="manager-aside min-w-0 border-b border-[#d9e3d7] bg-white/90 lg:border-b-0 lg:border-r">
-          <div className="manager-aside-brand flex items-center justify-between gap-3 px-4 py-4 lg:px-5">
+          <div className="manager-aside-brand flex items-center justify-between gap-2 px-4 py-4 lg:px-4">
             <Link to="/admin" className="flex min-w-0 items-center gap-3">
               <img src="/valera-logo.svg?v=8" alt="Bunătăți cu Valera" className="size-11 shrink-0 rounded-full border border-[#d9e3d7] bg-white object-cover" />
-              <div className="min-w-0">
+              <div className="manager-brand-copy min-w-0">
                 <strong className="block truncate font-serif text-lg">Bunătăți Manager</strong>
-                <span className="block text-xs text-[#74837b]">Administrare privată</span>
+                <span className="block text-xs">STUDIO PRIVAT</span>
               </div>
             </Link>
+            <button type="button" onClick={toggleCompact} className="manager-rail-toggle hidden lg:grid" aria-label={compact ? "Extinde meniul" : "Restrânge meniul"} aria-expanded={!compact} title={compact ? "Extinde meniul" : "Restrânge meniul"}>{compact?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button>
             <Link to="/" className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#d9e3d7] text-[#607269] lg:hidden" title="Deschide catalogul">
               <ExternalLink className="size-4" />
             </Link>
@@ -188,9 +194,9 @@ export default function AdminLayout({
             }}
           >
             {navigationGroups.map((group) => (
-              <div key={group.label} className="manager-sidebar-group contents lg:block">
-                <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#9aa59f] lg:block">{group.label}</p>
-                <div className="manager-sidebar-links contents lg:grid">
+              <div key={group.id} className="manager-sidebar-group contents lg:block" data-active-group={activeGroup===group.id}>
+                {group.id!=='overview'&&<button type="button" className="manager-group-toggle" aria-expanded={!collapsed.includes(group.id)} aria-controls={'manager-group-'+group.id} onClick={()=>toggleGroup(group.id)}><span>{group.label}</span><ChevronDown size={13} aria-hidden="true"/></button>}
+                <div id={'manager-group-'+group.id} hidden={!compact&&group.id!=='overview'&&collapsed.includes(group.id)} className="manager-sidebar-links contents lg:grid">
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -199,9 +205,10 @@ export default function AdminLayout({
                         to={item.to}
                         end={'end' in item ? item.end : undefined}
                         className="manager-sidebar-link"
+                        aria-label={item.label} title={item.label}
                       >
-                        <Icon className="manager-nav-icon size-4" aria-hidden="true" />
-                        <span>{item.label}</span>
+                        <span className="manager-nav-icon-shell"><Icon className="manager-nav-icon size-4" aria-hidden="true" /></span>
+                        <span className="manager-nav-label">{item.label}</span>
                         <ChevronRight className="manager-nav-arrow size-3.5" aria-hidden="true" />
                       </NavLink>
                     );
@@ -212,9 +219,9 @@ export default function AdminLayout({
           </nav>
 
           <div className="manager-aside-footer hidden shrink-0 px-4 lg:block">
-            {!standalone && <button type="button" onClick={event => {menuTrigger.current = event.currentTarget;setInstallOpen(true);}} className="mb-2 flex w-full items-center gap-2 rounded-xl bg-[#e8efe3] px-3.5 py-3 text-sm font-semibold"><Smartphone className="size-4" /> Instalează aplicația</button>}
-            <Link to="/" className="flex items-center gap-2 rounded-xl border border-[#d9e3d7] px-3.5 py-2.5 text-sm font-semibold text-[#607269] hover:bg-[#f2f5ed]">
-              <ExternalLink className="size-4" /> Deschide catalogul
+            {!standalone && <button type="button" onClick={event => {menuTrigger.current = event.currentTarget;setInstallOpen(true);}} className="manager-rail-action mb-2 flex w-full items-center gap-2 rounded-xl px-3.5 py-3 text-sm font-semibold" aria-label="Instalează aplicația" title="Instalează aplicația"><Smartphone className="size-4" /><span>Instalează aplicația</span></button>}
+            <Link to="/" className="manager-rail-action flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold" aria-label="Deschide catalogul" title="Deschide catalogul">
+              <ExternalLink className="size-4" /><span>Deschide catalogul</span>
             </Link>
           </div>
         </aside>
@@ -231,7 +238,7 @@ export default function AdminLayout({
             </div>
           </header>
 
-          <div className="manager-content min-w-0 p-3 sm:p-6 lg:p-8" key={section}>{children}</div>
+          <div className="manager-content min-w-0 p-3 sm:p-6 lg:p-8" data-section={section} key={section}>{children}</div>
         </div>
       </div>
       <nav className="manager-tabbar lg:hidden" aria-label="Navigare rapidă">
