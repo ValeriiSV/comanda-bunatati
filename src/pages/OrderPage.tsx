@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   CalendarDays,
   BellRing,
+  ArrowDownRight,
+  MessageCircle,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -29,6 +31,7 @@ import { usePublicOrderMeta } from '@/hooks/usePublicOrderMeta';
 import { useRoundKgGoal } from '@/hooks/useRoundKgGoal';
 import { submitPublicOrder } from '@/lib/orderApi';
 import { downloadOrderReminder, orderDeadline, REMINDER_KEY, reminderId } from '@/lib/orderReminders';
+import './premium-catalog.css';
 
 type Cart = Record<string, number>;
 type LastOrder = {
@@ -211,6 +214,44 @@ function glassMove(event: PointerEvent<HTMLElement>) {
   const y = ((event.clientY - rect.top) / rect.height) * 100;
   event.currentTarget.style.setProperty('--glass-x', `${x}%`);
   event.currentTarget.style.setProperty('--glass-y', `${y}%`);
+  if (event.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    event.currentTarget.style.setProperty('--tilt-x', `${(50 - y) * .105}deg`);
+    event.currentTarget.style.setProperty('--tilt-y', `${(x - 50) * .105}deg`);
+  }
+}
+
+function resetTilt(event: PointerEvent<HTMLElement>) {
+  event.currentTarget.style.removeProperty('--tilt-x');
+  event.currentTarget.style.removeProperty('--tilt-y');
+  event.currentTarget.style.removeProperty('--glass-x');
+  event.currentTarget.style.removeProperty('--glass-y');
+}
+
+function scrollCatalog() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('catalog-selectie')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+}
+
+const HERO_FEATURES = ['mango-uscat', 'caju', 'miere-salcam'];
+
+function PremiumProductStage({ products, onChoose }: { products: ManagedProduct[]; onChoose: (p: Product) => void }) {
+  const featured = HERO_FEATURES.map((id) => products.find((p) => p.id === id)).filter((p): p is ManagedProduct => Boolean(p));
+  if (!featured.length) return null;
+  return <div className="premium-stage">
+    <div className="premium-stage-ring premium-stage-ring--outer" aria-hidden="true"/>
+    <div className="premium-stage-ring premium-stage-ring--inner" aria-hidden="true"/>
+    <div className="premium-stage-base" aria-hidden="true"/>
+    <div className="premium-stage-deck">
+      {featured.map((p, i) => {
+        const index = featured.length === 3 ? i : i === 0 ? 1 : 2;
+        return <button key={p.id} type="button" className={`premium-feature premium-feature--${index}`} onClick={() => onChoose(p)} aria-label={`Vezi ${p.name} în catalog`}>
+          <img src={productImage(p)} alt="" decoding="async" onError={(event) => { const fallback = productImageFallback(p); if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback; }} />
+          <span className="premium-feature-content"><strong>{p.id === 'mango-uscat' ? 'Mango' : p.id === 'miere-salcam' ? 'Miere' : p.name}</strong>{index === 1 && <small>{priceLabel(p)}</small>}</span>
+        </button>;
+      })}
+    </div>
+    <span className="premium-stage-caption"><span/> SELECȚIA TA, ÎNTR-UN SINGUR LOC</span>
+  </div>;
 }
 
 function ScheduleNotice({ schedule, compact = false }: { schedule: OrderSchedule; compact?: boolean }) {
@@ -464,37 +505,40 @@ export default function OrderApp() {
   };
 
   return (
-    <main className="liquid-page responsive-catalog min-h-screen pb-28 text-[#173d2c] lg:pb-0">
-      <header className="page-enter sticky top-0 z-40 bg-[#f3f5ed]/30 px-2 backdrop-blur-xl">
-        <div className="glass glass-shine mx-auto my-2 flex h-16 w-full items-center justify-between rounded-[24px] px-3 sm:px-6">
+    <main className="liquid-page responsive-catalog premium-catalog min-h-screen pb-28 text-[#173d2c] lg:pb-0">
+      <header className="premium-topbar page-enter sticky top-0 z-40 px-2 backdrop-blur-xl">
+        <div className="premium-nav glass glass-shine mx-auto my-2 flex h-16 w-full items-center justify-between rounded-[24px] px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <img src="/valera-logo.svg?v=7" alt="Bunătăți împreună cu Valera" className="size-12 shrink-0 rounded-full border border-white/70 bg-white/65 object-cover shadow-sm" />
-            <div className="min-w-0"><p className="truncate font-serif text-lg font-bold leading-none sm:text-2xl">Bunătăți împreună cu Valera</p><p className="mt-1 truncate text-xs text-[#74837b]">{round}</p></div>
+            <div className="min-w-0"><p className="premium-brand truncate font-bold leading-none">Bunătăți <span className="premium-brand-mid">împreună </span><span className="premium-brand-accent">cu Valera</span></p><p className="mt-1 truncate text-xs text-[#74837b]">{round}</p></div>
           </div>
           <div className="ml-2 flex shrink-0 gap-1.5">
-            <Link className="glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#315b32] transition hover:bg-white/75 sm:text-sm" to="/status"><PackageCheck className="size-4" /><span className="hidden sm:inline">Status</span></Link>
+            <a href="https://t.me/svbinace_bot" target="_blank" rel="noreferrer" aria-label="Deschide botul Telegram" className="premium-nav-button glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#315b32] sm:text-sm"><MessageCircle className="size-4"/><span className="hidden sm:inline">Telegram</span></a>
+            <Link aria-label="Statusul comenzii" className="premium-nav-button glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#315b32] transition hover:bg-white/75 sm:text-sm" to="/status"><PackageCheck className="size-4" /><span className="hidden sm:inline">Status</span></Link>
           </div>
         </div>
       </header>
 
       <div className="catalog-layout mx-auto w-full">
         <section className="min-w-0 px-4 py-5 sm:px-8 lg:py-7">
-          <div className="hero-wow relative mb-5 overflow-hidden rounded-[32px] bg-[#173d2c] text-white shadow-[0_28px_80px_rgba(23,61,44,.2)] ring-1 ring-white/35">
-            <img src="/catalog-hero.png" alt="Nuci și fructe uscate" className="hero-parallax absolute inset-0 size-full object-cover object-center" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#173d2c]/97 via-[#173d2c]/83 to-[#173d2c]/35" />
-            <span className="hero-orb hero-orb-one" /><span className="hero-orb hero-orb-two" />
-            <div className="relative grid min-h-[320px] items-center gap-6 p-7 sm:p-10">
-              <div className="hero-copy">
-                <div className="mb-4 flex flex-wrap gap-2">
-                  <span className={`glass-dark inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-[.12em] ${schedule.closed ? 'text-[#ffd1a5]' : 'text-[#f8c982]'}`}><Sparkles className="size-3.5" /> {schedule.closed ? 'Comandă închisă' : 'Comandă deschisă'}</span>
-                  <span className="glass-dark inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-white/85"><Clock className="size-3.5" /> {countdown}</span>
+          <div className="premium-hero relative mb-6 text-white">
+            <div className="premium-hero-inner">
+              <div className="hero-copy premium-hero-copy">
+                <div className="premium-hero-meta">
+                  <span className={`premium-live ${schedule.closed ? 'premium-live--closed' : ''}`}><span/> {schedule.closed ? 'Comandă închisă' : 'Comandă deschisă'}</span>
+                  <span className="premium-hero-countdown"><Clock className="size-3.5"/> {countdown}</span>
                 </div>
-                <p className="mb-2 text-sm font-semibold text-[#f4d7a4]">{round}</p>
-                <h1 className="font-serif text-4xl font-semibold leading-[1.03] sm:text-5xl lg:text-6xl">Alege ce-ți place.<br />Noi comandăm împreună.</h1>
-                <p className="mt-4 max-w-xl text-sm leading-6 text-white/78 sm:text-base">Catalogul lunii, favoritele tale, recomandări rapide și statusul comenzii — într-o experiență simplă și premium.</p>
+                <p className="premium-overline">{round}</p>
+                <h1>Gusturi de care<br/> <em>te îndrăgostești.</em></h1>
+                <p className="premium-hero-description">Nuci, fructe uscate și delicii alese. Descoperă ce-ți place, iar noi comandăm împreună.</p>
+                <button type="button" className="premium-hero-cta" onClick={scrollCatalog}>Explorează catalogul <ArrowDownRight className="size-5"/></button>
               </div>
-
+              <PremiumProductStage products={products} onChoose={(p) => {
+                setActiveCategory(p.category); setSearch(''); setFavoritesOnly(false);
+                window.setTimeout(scrollCatalog, 70);
+              }}/>
             </div>
+            <div className="premium-hero-footer"><span><ShoppingBag className="size-4"/> Comandă colectivă</span><span><Heart className="size-4"/> Preferatele tale</span><span><PackageCheck className="size-4"/> Urmărire comandă</span></div>
           </div>
 
           {targetGrams && schedule.roundLabel && stats.roundLabel === schedule.roundLabel && <div className="mb-5">
@@ -531,12 +575,13 @@ export default function OrderApp() {
             </section>
           )}
 
-          <div className="category-dock glass-strong lg:sticky lg:top-[76px] z-30 mb-6 rounded-[26px] p-2.5">
-            <div className="flex flex-wrap gap-2 pb-1">
+          <div id="catalog-selectie" className="premium-category-dock category-dock glass-strong lg:sticky lg:top-[76px] z-30 mb-6 rounded-[26px] p-2.5">
+            <div className="premium-category-scroll flex gap-2 pb-1">
               {displayCategories.map((category) => (
                 <button
                   key={category}
                   onClick={() => setActiveCategory(category)}
+                  aria-pressed={activeCategory === category}
                   className={`shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold transition ${activeCategory === category ? 'bg-[#173d2c] text-white shadow-lg' : 'glass-chip text-[#54685e] hover:bg-white/78'}`}
                 >
                   <span className="mr-1.5">{getCategoryExperience(category).icon}</span>{category}<span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${activeCategory === category ? 'bg-white/15' : 'bg-[#173d2c]/7'}`}>{categoryCounts[category]}</span>
@@ -546,9 +591,9 @@ export default function OrderApp() {
           </div>
 
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div><h2 className="font-serif text-3xl font-semibold">{activeCategory}</h2><p className="mt-1 text-sm text-[#74837b]">{getCategoryExperience(activeCategory).note}</p></div>
+            <div><p className="premium-section-kicker">COLECȚIA BUNĂTĂȚI</p><h2 className="font-serif text-3xl font-semibold">{activeCategory}</h2><p className="mt-1 text-sm text-[#74837b]">{getCategoryExperience(activeCategory).note}</p></div>
             <div className="flex w-full gap-2 sm:w-auto">
-              <button onClick={() => setFavoritesOnly((value) => !value)} className={`glass-chip inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold ${favoritesOnly ? 'bg-[#173d2c] text-white' : 'text-[#53665c]'}`}><Heart className={`size-4 ${favoritesOnly ? 'fill-current' : ''}`} /> {favorites.size}</button>
+              <button onClick={() => setFavoritesOnly((value) => !value)} aria-label="Filtrează favoritele" aria-pressed={favoritesOnly} className={`glass-chip inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold ${favoritesOnly ? 'bg-[#173d2c] text-white' : 'text-[#53665c]'}`}><Heart className={`size-4 ${favoritesOnly ? 'fill-current' : ''}`} /> {favorites.size}</button>
               <label className="glass relative block min-w-0 flex-1 rounded-full sm:w-72">
                 <Search className="absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[#708078]" />
                 <Input value={search} onChange={(event) => setSearch(event.target.value)} className="h-11 rounded-full border-transparent bg-transparent pl-10 shadow-none focus-visible:ring-[#769277]/40" placeholder="Caută un produs" />
@@ -566,8 +611,8 @@ export default function OrderApp() {
               const visual = getCategoryExperience(product.category);
               const productPhoto = productImage(product);
               return (
-                <article id={`product-${product.id}`} key={product.id} onPointerMove={glassMove} className={`product-card glass interactive-glass glass-card-hover overflow-hidden rounded-[26px] ${amount ? 'ring-2 ring-[#8daa82]/45' : ''}`}>
-                  <div className="relative h-32 overflow-hidden bg-[#dfe9db]">
+                <article id={`product-${product.id}`} key={product.id} onPointerMove={glassMove} onPointerLeave={resetTilt} className={`product-card premium-product-card glass interactive-glass glass-card-hover overflow-hidden rounded-[26px] ${amount ? 'ring-2 ring-[#8daa82]/45' : ''}`}>
+                  <div className="premium-product-photo relative overflow-hidden bg-[#dfe9db]">
                     <img src={productPhoto} alt={product.name} loading="lazy" decoding="async" className="size-full object-cover transition duration-500 hover:scale-105" onError={(event) => {
   const fallback = productImageFallback(product);
   if (!event.currentTarget.src.endsWith(fallback)) event.currentTarget.src = fallback;
@@ -582,7 +627,7 @@ export default function OrderApp() {
                       <span className="rounded-full bg-white/82 px-2.5 py-1 text-[11px] font-bold text-[#744e25] backdrop-blur-xl">{priceLabel(product)}</span>
                     </div>
                   </div>
-                  <div className="p-5">
+                  <div className="premium-product-info p-5">
                     <h3 className="min-h-12 text-[17px] font-semibold leading-6">{product.name}</h3>
                     {amount ? (
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="glass-chip flex items-center gap-1 rounded-full p-1"><Button variant="ghost" size="icon-sm" className="rounded-full" onClick={() => change(product.id, -product.stepGrams)}><Minus /></Button><strong key={amount} className="cart-feedback min-w-14 rounded-lg px-1.5 py-1 text-center text-sm">{quantityLabel(product, amount)}</strong><Button variant="ghost" size="icon-sm" className="rounded-full" onClick={() => change(product.id, product.stepGrams)}><Plus /></Button></div><strong className="shrink-0">{money(linePrice(product, amount))} lei</strong></div>
@@ -599,8 +644,8 @@ export default function OrderApp() {
         </section>
 
         <aside className="sticky top-20 hidden h-[calc(100dvh-5rem)] min-w-0 p-3 pl-0 lg:block">
-          <div className="glass-strong glass-shine flex h-full min-h-0 flex-col overflow-hidden rounded-[28px]">
-            <div className="border-b border-white/60 px-5 py-5"><h2 className="font-serif text-2xl font-semibold">Comanda mea</h2><p className="mt-1 text-sm text-[#74837b]">{itemCount ? `${itemCount} produse alese` : 'Alege produsele din catalog'}</p></div>
+          <div className="premium-cart glass-strong glass-shine flex h-full min-h-0 flex-col overflow-hidden rounded-[28px]">
+            <div className="premium-cart-header border-b border-white/60 px-5 py-5"><p className="premium-section-kicker">COȘUL TĂU</p><h2 className="font-serif text-2xl font-semibold">Comanda mea</h2><p className="mt-1 text-sm text-[#74837b]">{itemCount ? `${itemCount} produse alese` : 'Alege produsele din catalog'}</p></div>
             <div className="min-h-0 flex-1"><CartPanel cart={cart} setCart={setCart} products={products} schedule={schedule} lastOrder={lastOrder} onSubmitted={handleSubmitted} /></div>
           </div>
         </aside>
