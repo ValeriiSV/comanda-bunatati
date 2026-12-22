@@ -1,11 +1,13 @@
 import { configured, json, telegram, type Env } from './_shared';
+import { personalPayment, verifyContact, subscribe, unsubscribe } from './colleagues';
 import { catalog, clean, isReaderConfigured, lei, normalize, privateOrders, productLine, setting } from './data';
 
-type Update = { message?: { text?: string; chat?: { id?: number; type?: string } } };
-const userMenu = [['🛒 Catalog','📅 Program'],['📦 Starea comenzii']];
+type Update = { message?: { text?: string; from?:{id?:number}; forward_origin?: unknown; forward_date?:number; contact?: {phone_number?:string;user_id?:number}; chat?: { id?: number; type?: string } } };
+const userMenu = [['🛒 Catalog','📅 Program'],['📦 Starea comenzii','💳 De achitat'],['🔔 Activează notificările','🔕 Oprește notificările']];
 const managerMenu = [['📋 Comenzi','💳 Plăți'],['📦 Ridicare','📊 Finanțe'],['📈 Sumar','📅 Program']];
 const aliases: Record<string,string> = {
  '🛒 Catalog':'/catalog','📅 Program':'/program','📦 Starea comenzii':'/status',
+ '💳 De achitat':'/deachitat','🔔 Activează notificările':'/notificari','🔕 Oprește notificările':'/stopnotificari',
  '📋 Comenzi':'/comenzi','💳 Plăți':'/plati','📦 Ridicare':'/ridicare','📊 Finanțe':'/finante','📈 Sumar':'/sumar',
 };
 const adminOnly = new Set(['/admin','/comenzi','/plati','/ridicare','/finante','/sumar','/detalii']);
@@ -31,7 +33,7 @@ async function render(command:string, arg:string, raw:string, isAdmin:boolean, i
  if (command==='/id') return 'ID-ul conversației tale: '+id;
  if (command==='/start'||command==='/help'||command==='/meniu'||command==='/admin') return isAdmin
  ? '🔐 Bunătăți Manager\nAlege o secțiune din meniu. /detalii CMD-XXXXXX arată produsele unei comenzi din runda activă.'
- : 'Bunătăți cu Valera 🥜\nVezi produsele și prețurile din Catalog, data următoarei runde la Program sau verifică o comandă cu codul ei.\nCaută un produs: /cauta caju';
+ : 'Bunătăți cu Valera 🥜\nVezi produsele și prețurile din Catalog, data următoarei runde la Program sau verifică o comandă cu codul ei.\nCaută un produs: /cauta caju. Pentru soldul propriu: 💳 De achitat. Pentru anunțuri: 🔔 Activează notificările.';
  if (command==='/comanda'||command==='/catalog'||command==='/cauta') {
   if (command==='/cauta' && !arg) return 'Scrie produsul după comandă. Exemplu: /cauta caju';
   const result = await catalog();
@@ -92,19 +94,41 @@ export async function onRequestPost({request,env}:{request:Request;env:Env}) {
  if (request.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.TELEGRAM_WEBHOOK_SECRET) return json({ok:false},403);
  let update:Update;try{update=await request.json();}catch{return json({ok:false},400);}
  const msg=update?.message, id=msg?.chat?.id;
- if (msg?.chat?.type!=='private'||typeof id!=='number'||!Number.isSafeInteger(id)||id<=0||typeof msg.text!=='string') return json({ok:true});
- const raw=msg.text.trim().slice(0,260);
+ if (msg?.chat?.type!=='private'||typeof id!=='number'||!Number.isSafeInteger(id)||id<=0||msg.from?.id!==id) return json({ok:true});
+ const raw=typeof msg.text==='string'?msg.text.trim().slice(0,260):'';
  const [first='',...args]=raw.split(/\s+/);
  const command=(Object.prototype.hasOwnProperty.call(aliases,raw)?aliases[raw]:first.split('@')[0]).toLowerCase();
  const isAdmin=String(id)===env.TELEGRAM_ADMIN_CHAT_ID;
- let text:string;
- try{text=await render(command,args.join(' '),raw,isAdmin,id,env);}
- catch{text='Nu am putut încărca informația acum. Încearcă din nou peste puțin.';}
+ let text='', sensitive=isAdmin;
+ let keyboard:unknown[][]=isAdmin?managerMenu:userMenu;
+ let contactPrompt=false;
+ try{
+  if(msg.contact){
+   sensitive=true;
+   const contact=msg.contact;
+   if(msg.forward_origin||msg.forward_date||contact.user_id!==id||typeof contact.phone_number!=='string'){
+    text='Nu pot verifica un contact străin sau redirecționat. Apasă 💳 De achitat și distribuie propriul număr.';
+   }else{
+    await verifyContact(env,id,contact.phone_number);
+    text=await personalPayment(env,contact.phone_number);
+   }
+  }else if(command==='/deachitat'){
+   sensitive=true;contactPrompt=true;
+   text='Pentru confidențialitate, verificăm de fiecare dată numărul tău Telegram. Distribuie propriul număr cu butonul de mai jos; nu introdu un număr manual. Plățile se afișează doar în runda activă. Nu păstrăm numărul în clar; asocierea pentru notificări expiră după 90 de zile. Pentru anunțuri, activează separat notificările.';
+   keyboard=[[{text:'📱 Confirmă numărul meu',request_contact:true}],[{text:'Înapoi la meniu'}]];
+  }else if(command==='/notificari'){
+   if(await subscribe(env,id))text='🔔 Notificările sunt activate. Vei primi anunțuri de la Valera. Le poți opri oricând. Confirmă din nou numărul după 90 de zile.';
+   else {contactPrompt=true;text='Confirmă numărul prin butonul de mai jos, apoi apasă din nou 🔔 Activează notificările. Nu vei fi abonat automat.';keyboard=[[{text:'📱 Confirmă numărul meu',request_contact:true}],[{text:'Înapoi la meniu'}]];}
+  }else if(command==='/stopnotificari'){
+   await unsubscribe(env,id);text='🔕 Notificările au fost oprite și asocierea numărului a fost eliminată.';
+  }else if(raw==='Înapoi la meniu')text='Alege o secțiune.';
+  else text=await render(command,args.join(' '),raw,isAdmin,id,env);
+ }catch{text='Nu am putut încărca informația acum. Încearcă din nou peste puțin.';}
  if (!text) return json({ok:true});
  try{
   await telegram(env,'sendMessage',{
-   chat_id:id,text:text.slice(0,3800),protect_content:isAdmin,link_preview_options:{is_disabled:true},
-   reply_markup:{keyboard:isAdmin?managerMenu:userMenu,resize_keyboard:true,is_persistent:true},
+   chat_id:id,text:text.slice(0,3800),protect_content:sensitive,link_preview_options:{is_disabled:true},
+   reply_markup:{keyboard,resize_keyboard:true,is_persistent:!contactPrompt,one_time_keyboard:contactPrompt},
   });
   return json({ok:true});
  }catch{return json({ok:false},502);}

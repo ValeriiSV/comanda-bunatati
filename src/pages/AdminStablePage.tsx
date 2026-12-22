@@ -17,6 +17,7 @@ import SmartViberPanel from '@/components/SmartViberPanel';
 import ViberCampaignPanel from '@/components/ViberCampaignPanel';
 import {SupplierPanel,ClientsPanel,FinancePanel,HistoryPanel} from '@/components/ManagerOperations';
 import TelegramSettings from '@/components/TelegramSettings';
+import TelegramNotices from '@/components/TelegramNotices';
 import RoundPaymentPanel from '@/components/RoundPaymentPanel';
 import CollectiveGoalsPanel from '@/components/CollectiveGoalsPanel';
 import { totalWeightGrams } from '@/lib/collectiveKg';
@@ -764,7 +765,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
 
   {section === 'goals' && <CollectiveGoalsPanel key={roundId} roundId={roundId} roundLabel={roundLabel} totalGrams={totalWeightGrams(orders.filter(order => effectiveRound(order).roundId === roundId))} />}
 
-  {section === 'settings' && <><TelegramSettings/><section className="rounded-[24px] border bg-white p-6">
+  {section === 'settings' && <><TelegramSettings/><TelegramNotices/><section className="rounded-[24px] border bg-white p-6">
     <div className="flex items-start gap-4">
       <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#e8f0e2]"><ShieldCheck className="size-5" /></span>
       <div>

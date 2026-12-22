@@ -1,6 +1,6 @@
 import { FIRESTORE, FIREBASE_API_KEY, type Env } from './_shared';
 import { CATALOG_UPDATED_AT, products as fallback, priceLabel, quantityLabel, type Product } from '../../../src/lib/products';
-import { netOrderBani, receivedOrderBani } from '../../../src/lib/orderRounds';
+import { netOrderBani, receivedOrderBani, grossOrderBani, orderDiscountBani, supplierSignature, normalizedOrderPhone, type GroupableItem } from '../../../src/lib/orderRounds';
 
 type Value = { stringValue?: string; integerValue?: string; doubleValue?: number; booleanValue?: boolean; timestampValue?: string; arrayValue?: {values?: Value[]}; mapValue?: {fields?: Fields} };
 type Fields = Record<string, Value>;
@@ -32,7 +32,7 @@ async function request(url: string, init?: RequestInit) {
  return response.json();
 }
 const key = encodeURIComponent(FIREBASE_API_KEY);
-export async function setting(name: 'orderSchedule' | 'publicStatuses' | 'publicStats') {
+export async function setting(name: 'orderSchedule' | 'publicStatuses' | 'publicStats' | 'miaCollector' | 'miaPayment') {
  const body = await request(FIRESTORE + '/settings/' + name + '?key=' + key) as Document;
  return row(body.fields);
 }
@@ -90,7 +90,7 @@ export async function privateOrders(env: Env) {
   body:JSON.stringify({structuredQuery:{
    from:[{collectionId:'groupOrders'}],
    where:{fieldFilter:{field:{fieldPath:'roundId'},op:'EQUAL',value:{stringValue:schedule.roundId}}},
-   select:{fields:['orderCode','customerName','totalBani','discountBani','receivedBani','paid','status','archivedAt','items'].map(fieldPath=>({fieldPath}))},
+   select:{fields:['orderCode','customerName','totalBani','discountBani','receivedBani','paid','status','archivedAt','items','phone','supplierConfirmedKey'].map(fieldPath=>({fieldPath}))},
    limit:501,
   }}),
  }) as {document?:Document}[];
@@ -99,7 +99,7 @@ export async function privateOrders(env: Env) {
    const order = {id:clean(x.orderCode,32),totalBani:typeof x.totalBani==='number'?x.totalBani:0,
      discountBani:typeof x.discountBani==='number'?x.discountBani:0,receivedBani:typeof x.receivedBani==='number'?x.receivedBani:undefined,paid:x.paid===true};
    const total = netOrderBani(order), received = receivedOrderBani(order);
-   return {code:order.id,name:clean(x.customerName,74)||'Colegul',status:clean(x.status,45)||'Trimisă', total, received, items:Array.isArray(x.items)?x.items:[]};
+   return {gross:grossOrderBani(order),discount:orderDiscountBani(order),phone:normalizedOrderPhone(typeof x.phone==='string'?x.phone:''),supplierConfirmed:typeof x.supplierConfirmedKey==='string'&&x.supplierConfirmedKey===supplierSignature({...order,items:Array.isArray(x.items)?x.items as GroupableItem[]:[]}),code:order.id,name:clean(x.customerName,74)||'Colegul',status:clean(x.status,45)||'Trimisă', total, received, items:Array.isArray(x.items)?x.items:[]};
  }).sort((a,b)=>a.name.localeCompare(b.name,'ro')||a.code.localeCompare(b.code));
- return {label:clean(schedule.roundLabel)||clean(schedule.roundId), orders, limited:response.filter(x=>x.document).length>500};
+ return {roundId:schedule.roundId,closed:schedule.closed===true,schedule,label:clean(schedule.roundLabel)||clean(schedule.roundId), orders, limited:response.filter(x=>x.document).length>500};
 }
