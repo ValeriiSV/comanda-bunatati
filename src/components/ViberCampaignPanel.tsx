@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Link2, Send, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useOrderSchedule } from '@/hooks/useOrderSchedule';
-import { usePublicOrderMeta } from '@/hooks/usePublicOrderMeta';
+import { useRoundKgGoal } from '@/hooks/useRoundKgGoal';
+import { formatKg, totalWeightGrams } from '@/lib/collectiveKg';
+import { listCollection } from '@/lib/firebaseRest';
+import { effectiveRound, groupRoundOrders, type GroupableOrder } from '@/lib/orderRounds';
 
 const ORDER_URL = 'https://comanda-bunatati.pages.dev';
 const TELEGRAM_URL = 'https://t.me/svbinace_bot';
@@ -16,6 +19,21 @@ function formatDate(value?: string, time?: string) {
     year: 'numeric',
   }).format(new Date(y, m - 1, d));
   return time ? `${text}, ora ${time}` : text;
+}
+
+function remainingTime(date: string | undefined, time: string | undefined, now: number) {
+  if (!date || !time || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  // Schedule deadlines use the same local calendar/time as the Manager.
+  const deadline = new Date(`${date}T${time}:00`).getTime();
+  if (!Number.isFinite(deadline)) return null;
+  if (deadline <= now) return 'Termenul a expirat.';
+  const minutes = Math.floor((deadline - now) / 60000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const restMinutes = minutes % 60;
+  if (days) return `Timp rămas: ${days} ${days === 1 ? 'zi' : 'zile'}${hours ? ` și ${hours} ${hours === 1 ? 'oră' : 'ore'}` : ''}.`;
+  if (hours) return `Timp rămas: ${hours} ${hours === 1 ? 'oră' : 'ore'}${restMinutes ? ` și ${restMinutes} min` : ''}.`;
+  return minutes ? `Timp rămas: ${minutes} min.` : 'Timp rămas: mai puțin de 1 minut.';
 }
 
 function cleanInfoMessage(value?: string) {
@@ -33,21 +51,69 @@ function cleanInfoMessage(value?: string) {
 
 export default function ViberCampaignPanel() {
   const { schedule } = useOrderSchedule();
-  const { stats } = usePublicOrderMeta();
+  const targetGrams = useRoundKgGoal(schedule.roundId);
+  const [orders, setOrders] = useState<GroupableOrder[] | null>(null);
+  const [now, setNow] = useState(Date.now);
+  // Read the actual orders, not only the snapshot last published by the dashboard.
+  // Same grouping and weighed-only calculation as the Manager's collective goal.
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const rows = await listCollection('groupOrders') as GroupableOrder[];
+        if (active) setOrders(rows);
+      } catch {
+        if (active) setOrders(null);
+      } finally {
+        pending = false;
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    const onFocus = () => { setNow(Date.now()); void refresh(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.clearInterval(tick);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+  const stats = useMemo(() => {
+    if (!orders || !schedule.roundId) return null;
+    const rows = orders.filter(order => effectiveRound(order).roundId === schedule.roundId);
+    return {
+      orderCount: groupRoundOrders(rows).length,
+      totalBani: rows.reduce((sum, order) => sum + (Number(order.totalBani) || 0), 0),
+      totalGrams: totalWeightGrams(rows),
+    };
+  }, [orders, schedule.roundId]);
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
   const body = useMemo(() => {
     const info = cleanInfoMessage(schedule.message);
+    const timeLeft = remainingTime(schedule.dates[0], schedule.cutoffTime, now);
+    const closed = schedule.closed || timeLeft === 'Termenul a expirat.';
+    const needed = stats && targetGrams ? Math.max(0, targetGrams - stats.totalGrams) : null;
+    const progress = stats && targetGrams && needed !== null
+      ? `🎯 Prag colectiv: ${formatKg(stats.totalGrams)} din ${formatKg(targetGrams)} kg. ${needed === 0 ? 'Prag atins! ✅' : closed ? `Au lipsit ${formatKg(needed)} kg.` : `Mai avem nevoie de ${formatKg(needed)} kg.`}`
+      : targetGrams ? '🎯 Prag colectiv: totalul comenzilor nu este disponibil.' : '';
 
     return [
       '🥜 Bunătăți împreună cu Valera',
       '',
-      schedule.closed ? '🔒 Comanda curentă este închisă.' : '🟢 Comanda este deschisă!',
+      closed ? '🔒 Comanda curentă este închisă.' : '🟢 Comanda este deschisă!',
       `⏰ Termen: ${formatDate(schedule.dates[0], schedule.cutoffTime)}`,
-      stats.orderCount
-        ? `🔥 Suntem deja la ${stats.orderCount} comenzi și ${new Intl.NumberFormat('ro-MD').format(stats.totalBani / 100)} lei.`
+      closed ? '⌛ Perioada de comandă este închisă.' : timeLeft ? `⌛ ${timeLeft}` : '',
+      stats?.orderCount
+        ? `🔥 Suntem deja la ${stats.orderCount} ${stats.orderCount === 1 ? 'comandă' : 'comenzi'} și ${new Intl.NumberFormat('ro-MD').format(stats.totalBani / 100)} lei.`
         : '',
+      progress,
       info ? `ℹ️ ${info}` : '',
       '',
       '🤖 Bot Telegram – suma de achitat și notificări:',
@@ -59,8 +125,9 @@ export default function ViberCampaignPanel() {
     schedule.dates,
     schedule.cutoffTime,
     schedule.message,
-    stats.orderCount,
-    stats.totalBani,
+    stats,
+    targetGrams,
+    now,
   ]);
 
   const previewMessage = `${body}\n${ORDER_URL}`;
@@ -96,10 +163,11 @@ export default function ViberCampaignPanel() {
         <h2 className="mt-1 font-serif text-3xl font-semibold">Anunț pentru Viber</h2>
         <p className="mt-2 text-sm text-[#74837b]">Mesajul se construiește automat din termen și cifrele live.</p>
 
+        {!targetGrams && schedule.roundId && <p className="mt-3 text-xs text-[#74837b]">Dacă pragul colectiv nu apare în anunț, verifică secțiunea „Praguri colective”.</p>}
         <textarea
           readOnly
           value={previewMessage}
-          className="mt-5 min-h-80 w-full resize-none rounded-2xl border bg-[#f7faf4] p-4 text-sm leading-6"
+          className="mt-5 min-h-[27rem] w-full resize-y rounded-2xl border bg-[#f7faf4] p-4 text-sm leading-6"
         />
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -122,7 +190,7 @@ export default function ViberCampaignPanel() {
       <aside className="rounded-[26px] bg-gradient-to-br from-[#173d2c] to-[#315b32] p-5 text-white">
         <Send className="size-8" />
         <h3 className="mt-4 font-serif text-2xl font-semibold">Trimite exact când contează</h3>
-        <p className="mt-2 text-sm leading-6 text-white/70">Anunțul include automat linkul botului Telegram și linkul de comandă, pentru distribuire în Viber.</p>
+        <p className="mt-2 text-sm leading-6 text-white/70">În anunț apar automat timpul rămas, progresul în kg, linkul botului Telegram și linkul de comandă.</p>
         <div className="mt-5 space-y-2 text-sm">
           <div className="rounded-2xl bg-white/10 p-3">🟢 Deschidere comandă</div>
           <div className="rounded-2xl bg-white/10 p-3">⏰ Reminder 24h</div>
