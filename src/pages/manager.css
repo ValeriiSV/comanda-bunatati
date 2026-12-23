@@ -446,3 +446,102 @@
 .manager-premium :is(.manager-header,.manager-content) button.bg-background[class*="text-red"]{color:#d25248}
 .manager-premium .manager-sheet-grid>.manager-menu-item:only-child{grid-column:1/-1}
 @media(min-width:1024px) and (max-width:1180px){.manager-premium .manager-brand-copy strong{font-size:.93rem}}
+
+/* Atelier Manager: the same ivory, forest and brass as the new public shop. */
+.manager-atelier{
+ --manager-paper:#f7f4ec;--manager-surface:#fffdf8;--manager-ink:#162d25;--manager-muted:#647267;--manager-edge:#e5ded0;
+ --manager-gold:#87653a;--manager-soft:#eeefe6;--manager-shadow:0 7px 22px #253c2911,0 1px 2px #23372a09;
+ background:var(--manager-paper);
+}
+.manager-atelier[data-manager-theme="dark"]{--manager-paper:#132921;--manager-surface:#203a2f;--manager-ink:#f2f3e8;--manager-muted:#c4d1c2;--manager-edge:#476252;--manager-gold:#e0bf8d;--manager-soft:#294639;--manager-shadow:0 8px 24px #0003;background:var(--manager-paper)}
+@media(prefers-color-scheme:dark){.manager-atelier[data-manager-theme="auto"]{--manager-paper:#132921;--manager-surface:#203a2f;--manager-ink:#f2f3e8;--manager-muted:#c4d1c2;--manager-edge:#476252;--manager-gold:#e0bf8d;--manager-soft:#294639;--manager-shadow:0 8px 24px #0003;background:var(--manager-paper)}}
+.manager-atelier .manager-aside{background:radial-gradient(ellipse at 10% 0%,#315840,transparent 27rem),#15382b;border-color:#2e5240;box-shadow:6px 0 26px #14281e16}
+.manager-atelier .manager-aside-brand{padding-inline:14px;gap:8px}
+.manager-atelier .manager-brand-copy strong{font-size:16px;font-weight:750;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.025em}
+.manager-atelier .manager-brand-copy span{font-size:9px;letter-spacing:.075em;color:#dbc596}
+.manager-atelier .manager-sidebar-group{border-color:#e4ca9621}
+.manager-atelier .manager-group-toggle{color:#d5dfd0;font-size:10px;font-weight:700;letter-spacing:.085em}
+.manager-atelier .manager-sidebar-group[data-active-group=true] .manager-group-toggle{color:#f2d39e}
+.manager-atelier .manager-sidebar-link{border-radius:12px;color:#e0e8d9;font-weight:600}
+.manager-atelier .manager-sidebar-link[aria-current=page],.manager-atelier .manager-sidebar-link[aria-current=page]:hover{color:#18392b;background:linear-gradient(110deg,#e5cb95,#d7ba82);border-color:#e7d0a3;box-shadow:0 6px 16px #0a241a36}
+.manager-atelier .manager-sidebar-link[aria-current=page] .manager-nav-icon-shell{color:#18392b;background:#ffffff38;box-shadow:none;border-color:#ffffff55}
+.manager-atelier .manager-sidebar-link[aria-current=page] :is(.manager-nav-icon,.manager-nav-arrow){color:#173b2e}
+.manager-atelier .manager-sidebar-link[aria-current=page]::before{background:#ffefc7;box-shadow:none}
+.manager-atelier .manager-rail-action{border-color:#e2c79431;color:#e8d7b4;background:#ffffff09}
+.manager-atelier .manager-rail-toggle{border-radius:10px;background:#ffffff0f}
+.manager-atelier .atelier-manager-header{background:color-mix(in srgb,var(--manager-paper) 93%,transparent);backdrop-filter:blur(20px);box-shadow:none;border-color:var(--manager-edge);position:sticky;top:0;z-index:30;padding-block:18px}
+.manager-atelier .atelier-manager-header h1{font-weight:500;font-size:clamp(1.55rem,2.3vw,2rem);letter-spacing:-.055em}
+.manager-atelier .atelier-manager-header p:first-child{font-size:10px;letter-spacing:.12em}
+.manager-atelier .atelier-manager-header p:last-child{color:var(--manager-muted);font-size:13px}
+.manager-atelier .atelier-manager-header button{min-height:42px;border-radius:12px;box-shadow:none}
+.manager-atelier .atelier-manager-content{max-width:1600px;margin-inline:auto;padding-top:22px}
+.manager-atelier .atelier-dashboard{max-width:1600px;min-width:0}
+.manager-atelier .manager-dashboard-heading{gap:10px}
+.manager-atelier .manager-dashboard-heading h2{font:400 clamp(1.6rem,2.8vw,2.45rem)/1.12 Georgia,serif;letter-spacing:-.045em}
+.manager-atelier .manager-dashboard-heading p:last-child{color:var(--manager-muted);font-size:13px}
+.manager-atelier .manager-dashboard-heading button{border-radius:12px;padding-inline:14px;min-height:42px}
+.manager-atelier .manager-hero-premium{border:1px solid #31513a;background:radial-gradient(ellipse at 92% 8%,#496649,transparent 60%),linear-gradient(125deg,#15382b,#183c2d 52%,#244d38);border-radius:30px;padding:clamp(20px,3vw,37px);gap:20px;box-shadow:0 18px 36px #173b2e27;min-height:305px}
+.manager-atelier .atelier-hero-texture::before{opacity:.09;background:url('/products-ultra/caju.jpg') right center/cover;mask-image:linear-gradient(90deg,transparent 20%,#000 100%)}
+.manager-atelier .manager-hero-tag{background:#f0e4bf12;border-color:#e5d4a94d;color:#e7f0df;margin-bottom:14px}
+.manager-atelier .manager-hero-total{font-weight:400;font-size:clamp(2.2rem,5vw,4.2rem);color:#fff6e5;line-height:1.06}
+.manager-atelier .manager-hero-total span{font-size:.3em;color:#e2c992}
+.manager-atelier .manager-hero-finance{margin-top:17px;gap:10px}
+.manager-atelier .manager-hero-finance>div{border-color:#e9d7a840;background:#ffffff0d;border-radius:16px}
+.manager-atelier .manager-hero-finance>div:last-child strong{color:#ebca8f}
+.manager-atelier .atelier-collection{margin-top:16px;color:#e7ecdf}
+.manager-atelier .atelier-collection>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.01em}
+.manager-atelier .atelier-collection>div strong{font-size:14px;color:#e5c88b}
+.atelier-collection-track{height:8px;background:#ffffff20;border-radius:100px;overflow:hidden;margin-top:7px}
+.atelier-collection-fill{height:100%;background:linear-gradient(90deg,#b7d39a,#e0c58d);border-radius:100px;transform-origin:left}
+.manager-atelier .manager-ring-orbit{animation:none;transform:rotateX(24deg) rotateZ(-22deg);opacity:.6}
+.manager-atelier .manager-ring-stage{width:clamp(155px,19vw,235px)}
+.manager-atelier .manager-ring{background:conic-gradient(from -90deg,#c6a36c 0deg,#f1d6a1 var(--manager-progress-angle),#78927855 var(--manager-progress-angle),#78927855 360deg)}
+.manager-atelier .manager-ring::after{background:radial-gradient(ellipse at 40% 6%,#406649,#193d2d 82%)}
+.manager-atelier .manager-ring-value strong{font-weight:400;font-size:clamp(2rem,3.6vw,3.3rem)}
+.manager-atelier .manager-hero-progress>p{font-size:12px;line-height:1.45;color:#d9e3d5;max-width:220px;margin-top:7px}
+.manager-atelier .atelier-kpis{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.manager-atelier .atelier-kpi{border-radius:20px;padding:16px;box-shadow:var(--manager-shadow);background:var(--manager-surface);border-color:var(--manager-edge);min-height:135px;display:flex;flex-direction:column;justify-content:space-between}
+.manager-atelier .atelier-kpi::before{display:none}
+.manager-atelier .atelier-kpi .manager-kpi-icon{border-radius:13px;margin-bottom:11px;transform:none;background:#e4eee0;color:#254f39;border:0;box-shadow:none;width:39px;height:39px}
+.manager-atelier .atelier-kpi p{font-size:11px;min-height:28px;color:var(--manager-muted);font-weight:650;letter-spacing:.03em;line-height:1.3}
+.manager-atelier .atelier-kpi strong{font:400 clamp(1.75rem,2.4vw,2.5rem)/1.1 Georgia,serif;letter-spacing:-.055em;margin-top:2px;white-space:normal}
+.manager-atelier .atelier-operations-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(260px,.85fr);gap:14px}
+.manager-atelier :is(.manager-flow-panel,.manager-alert-panel,.manager-chart-card,.atelier-quick-panel){border-radius:22px;box-shadow:var(--manager-shadow);padding:23px;border-color:var(--manager-edge);background:var(--manager-surface)}
+.manager-atelier :is(.manager-flow-panel,.manager-alert-panel,.manager-chart-card,.atelier-quick-panel) h3{font-weight:500;font-size:1.4rem;letter-spacing:-.035em}
+.manager-atelier .manager-flow-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.manager-atelier .manager-flow-step{min-height:102px;border-radius:13px;padding:10px;background:var(--manager-soft);border-color:var(--manager-edge);display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.manager-atelier .manager-flow-step[data-state=current]{background:#f3dfb9;border-color:#d7ba82;color:#3d3728;transform:none}
+.manager-atelier .manager-flow-step[data-state=done] .manager-flow-number{background:#3c6a4d}
+.manager-atelier .manager-flow-number{width:28px;height:28px;box-shadow:none}
+.manager-atelier .manager-flow-step strong{font-size:12px;font-weight:750;overflow-wrap:anywhere}
+.manager-atelier .manager-flow-state{font-size:10px;white-space:normal}
+.manager-atelier .manager-next-link{background:#173b2e;border-radius:12px}
+.manager-atelier .manager-alert-panel a{border-radius:12px;background:var(--manager-soft);line-height:1.45;font-weight:650}
+.manager-atelier .atelier-chart-grid{gap:14px;align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
+.manager-atelier .atelier-bar-track{height:9px;overflow:hidden;background:var(--manager-soft);border-radius:99px;box-shadow:inset 0 1px 2px #233b2115}
+.manager-atelier .atelier-chart-fill{height:100%;background:linear-gradient(90deg,#396a4d,#a2b77c);border-radius:99px;transform-origin:left;box-shadow:none}
+.manager-atelier .atelier-stage-row{border-radius:12px;background:var(--manager-soft);padding:9px 12px}
+.manager-atelier .atelier-stage-row>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--manager-ink);margin-bottom:6px}
+.manager-atelier .atelier-stage-row .atelier-bar-track{background:color-mix(in srgb,var(--manager-edge) 65%,transparent);height:6px}
+.manager-atelier .atelier-stage-fill{background:linear-gradient(90deg,#a47f49,#d7ba82)}
+.manager-atelier .manager-quick-link{background:var(--manager-soft);border-color:var(--manager-edge);border-radius:14px;box-shadow:none}
+.manager-atelier .manager-quick-link:hover{background:var(--manager-surface);border-color:#bea77e;transform:translateY(-2px)}
+.manager-atelier .manager-quick-link p{color:var(--manager-muted)}
+.manager-atelier .manager-tab-active span{background:#d9bd86;border-color:#d9bd86;color:#173b2e;box-shadow:0 5px 13px #132e2526}
+.manager-atelier .manager-menu-item[aria-current=page]{background:#e6cc97;color:#173b2e;border-color:#d9bd86}
+.manager-login-atelier{background:radial-gradient(ellipse at 20% 0,#315840,transparent 45rem),#15382b}
+.manager-login-atelier::before{opacity:.16;background-image:url('/products-ultra/caju.jpg')}
+.manager-login-atelier::after{display:none}
+.manager-login-atelier .manager-login-card{background:#fffdf6f0;border-color:#f2dfba;border-radius:28px;box-shadow:0 30px 65px #071a1555;backdrop-filter:blur(24px)}
+.manager-login-atelier .manager-login-card h1{font-size:clamp(1.75rem,4vw,2.5rem);font-weight:400;letter-spacing:-.05em}
+.manager-login-atelier .manager-login-card img{border:1px solid #e2c794;box-shadow:0 8px 20px #29402a22}
+@media(min-width:1024px){.manager-atelier .manager-frame{grid-template-columns:clamp(230px,18vw,290px) minmax(0,1fr);transition:grid-template-columns .34s cubic-bezier(.2,.8,.2,1)}.manager-atelier[data-manager-compact=true] .manager-frame{grid-template-columns:76px minmax(0,1fr)}}
+@media(min-width:1024px) and (max-width:1320px){.manager-atelier .atelier-operations-grid{grid-template-columns:minmax(0,1fr)}.manager-atelier .atelier-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1023px){.manager-atelier .atelier-manager-header{position:relative;padding-block:14px}.manager-atelier .atelier-operations-grid{grid-template-columns:minmax(0,1fr)}.manager-atelier .atelier-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.manager-atelier .atelier-manager-content{padding-top:14px}.manager-atelier .atelier-manager-header button{min-height:38px}.manager-atelier .manager-dashboard-heading h2{font-size:1.85rem}.manager-atelier .manager-hero-premium{grid-template-columns:1fr;gap:14px;padding:20px;border-radius:24px;min-height:0}.manager-atelier .manager-hero-progress{grid-template-columns:auto minmax(0,1fr);gap:14px;text-align:left;padding-top:13px}.manager-atelier .manager-ring-stage{width:120px}.manager-atelier .manager-ring-value strong{font-size:2rem}.manager-atelier .manager-hero-total{font-size:2.75rem}.manager-atelier .manager-hero-copy{min-width:0}.manager-atelier .atelier-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.manager-atelier .atelier-kpi{padding:12px;min-height:119px}.manager-atelier .atelier-kpi:last-child{grid-column:1/-1;min-height:90px}.manager-atelier .atelier-kpi strong{font-size:2rem}.manager-atelier .atelier-kpi p{min-height:14px}.manager-atelier :is(.manager-flow-panel,.manager-alert-panel,.manager-chart-card,.atelier-quick-panel){padding:16px;border-radius:18px}.manager-atelier .manager-flow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.manager-atelier .manager-flow-step{min-height:80px}.manager-atelier .manager-flow-step:last-child{grid-column:1/-1}.manager-atelier .atelier-chart-grid{grid-template-columns:1fr}.manager-atelier .manager-flow-step strong{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.manager-atelier .manager-frame,.manager-atelier .atelier-chart-fill,.manager-atelier .atelier-collection-fill{transition:none!important;animation:none!important}.manager-atelier .manager-kpi:hover{transform:none!important}}
+/* Vertical-only page entrance prevents transient horizontal expansion on WebKit. */
+.manager-atelier .atelier-manager-content{animation:atelier-manager-enter .38s cubic-bezier(.2,.76,.25,1) backwards}
+@keyframes atelier-manager-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@media(max-width:700px){.manager-atelier[data-manager-section=dashboard] .atelier-manager-header p:last-child{display:none}.manager-atelier[data-manager-section=dashboard] .atelier-manager-header{padding-block:12px}.manager-atelier[data-manager-section=dashboard] .atelier-manager-header h1{font-size:1.6rem}}
+@media(prefers-reduced-motion:reduce){.manager-atelier .atelier-manager-content{animation:none!important}}

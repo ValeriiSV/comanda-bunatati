@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from 'react';
-import { BarChart3, CheckCircle2, PackageCheck, RefreshCw, ShoppingBag, Truck, Users, WalletCards } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { gsap } from 'gsap';
+import { BarChart3, Scale, CheckCircle2, PackageCheck, RefreshCw, ShoppingBag, Truck, Users, WalletCards } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { getAdminSession, getDocument, listCollection, setDocument } from '@/lib/firebaseRest';
-import { totalWeightGrams } from '@/lib/collectiveKg';
+import { formatKg, totalWeightGrams } from '@/lib/collectiveKg';
 import { effectiveRound, roundMeta, groupRoundOrders, groupStage, ORDER_STAGES, supplierSignature } from '@/lib/orderRounds';
 
 
@@ -197,15 +198,34 @@ export default function AdminWowDashboard() {
   const stepLabels=['Colectarea comenzilor','Confirmarea furnizorului','Încasări MIA','Pregătirea produselor','Predarea comenzilor'];
   const maxTop = Math.max(1, ...topProducts.map((product) => chartMode==='amount'?product.bani:product.count));
 
+  const dashboardRef=useRef<HTMLElement>(null);
+  const paidPercent=stats.totalBani>0 ? Math.max(0,Math.min(100,Math.round(stats.paidBani/stats.totalBani*100))) : 0;
+  const chartKey=topProducts.map(p=>p.name+':'+p.bani+':'+p.count).join('|')+'|'+stageCounts.map(s=>s.count).join(',');
+  useEffect(()=>{
+    if(!authorized || !dashboardRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx=gsap.context(()=>{
+      gsap.fromTo('.manager-ring',{'--manager-progress-angle':'0deg'},{'--manager-progress-angle':completion*3.6+'deg',duration:.9,ease:'power3.out'});
+      gsap.fromTo('.atelier-collection-fill',{scaleX:0},{scaleX:1,duration:1.05,ease:'power3.out',clearProps:'transform'});
+    },dashboardRef);
+    return ()=>ctx.revert();
+  },[authorized,completion,paidPercent]);
+  useEffect(()=>{
+    if(!authorized || !dashboardRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx=gsap.context(()=>{
+      gsap.fromTo('.atelier-chart-fill',{scaleX:0},{scaleX:1,duration:.8,stagger:.035,ease:'power3.out',clearProps:'transform'});
+    },dashboardRef);
+    return ()=>ctx.revert();
+  },[authorized,chartKey,chartMode]);
+
   if (!authorized) return null;
 
   return (
-    <section className="manager-dashboard space-y-5">
+    <section ref={dashboardRef} className="manager-dashboard atelier-dashboard space-y-5">
       <div className="manager-dashboard-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#8b6b3f]">CENTRUL DE CONTROL</p>
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#8b6b3f]">RUNDA CURENTĂ · ATELIER</p>
           <h2 className="font-serif text-3xl font-semibold">{activeRound.roundLabel}</h2>
-          <p className="mt-1 text-sm text-[#74837b]">Urmărește runda, de la prima comandă până la predare.</p>
+          <p className="mt-1 text-sm text-[#74837b]">Cifre reale, de la prima comandă până la ultima predare.</p>
         </div>
         <Button variant="outline" onClick={() => void load()} disabled={busy}>
           <RefreshCw className={busy ? 'animate-spin' : ''} /> Actualizează
@@ -215,7 +235,7 @@ export default function AdminWowDashboard() {
       {error && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       <div className="manager-hero-premium">
-        <div className="manager-hero-art" aria-hidden="true"><span/><span/><span/></div>
+        <div className="manager-hero-art atelier-hero-texture" aria-hidden="true"/>
         <div className="manager-hero-copy">
           <div className="manager-hero-tag"><span className={roundClosed ? 'manager-dot manager-dot--closed':'manager-dot'}/>{roundClosed?'Rundă închisă':'Rundă activă'}</div>
           <p className="manager-hero-kicker">VALOAREA FINALĂ A COMENZILOR</p>
@@ -224,6 +244,10 @@ export default function AdminWowDashboard() {
           <div className="manager-hero-finance">
             <div><p>Încasat</p><strong>{lei(stats.paidBani)} <small>lei</small></strong></div>
             <div><p>Rest de încasat</p><strong>{lei(stats.totalBani-stats.paidBani)} <small>lei</small></strong></div>
+          </div>
+          <div className="atelier-collection">
+            <div><span>Progresul încasărilor</span><strong>{paidPercent}%</strong></div>
+            <div className="atelier-collection-track" role="progressbar" aria-label="Progresul încasărilor" aria-valuenow={paidPercent} aria-valuemin={0} aria-valuemax={100}><div className="atelier-collection-fill" style={{width:paidPercent+'%'}}/></div>
           </div>
         </div>
         <div className="manager-hero-progress">
@@ -237,12 +261,14 @@ export default function AdminWowDashboard() {
           <p>{stats.ready+stats.delivered} din {orderCount} comenzi pregătite sau predate</p>
         </div>
       </div>
-      <div className="manager-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="manager-kpis atelier-kpis grid grid-cols-2 gap-3">
         <Stat icon={<Users />} label="Comenzi unice" value={String(orderCount)} />
         <Stat icon={<PackageCheck />} label="Gata de ridicare" value={String(stats.ready)} />
         <Stat icon={<Truck />} label="Predate" value={String(stats.delivered)} />
         <Stat icon={<WalletCards />} label="Cu rest de plată" value={String(stats.unpaid)} />
+        <Stat icon={<Scale/>} label="Greutate comandată" value={formatKg(totalWeightGrams(roundOrders))+' kg'} />
       </div>
+      <div className="atelier-operations-grid">
       <section className="manager-flow-panel rounded-[24px] border bg-white p-5">
         <p className="manager-panel-kicker">ETAPELE COMENZII</p><h3 className="font-serif text-xl font-semibold">Fluxul rundei</h3>
         <div className="manager-flow-grid mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
@@ -256,13 +282,14 @@ export default function AdminWowDashboard() {
       </section>
       <section className="manager-alert-panel rounded-[24px] border bg-white p-5"><p className="manager-panel-kicker">CE NECESITĂ ATENȚIE</p><h3 className="font-serif text-xl font-semibold">Notificări operaționale</h3><div className="mt-3 space-y-2 text-sm">{!supplierDone&&orderCount>0&&<Link className="block rounded-xl border p-3" to="/admin/furnizor">Produse în așteptarea confirmării furnizorului →</Link>}{roundClosed&&stats.unpaid>0&&<Link className="block rounded-xl border p-3" to="/admin/plati">{stats.unpaid} clienți cu rest de achitat →</Link>}{stats.ready>0&&<Link className="block rounded-xl border p-3" to="/admin/pregatire">{stats.ready} comenzi gata de ridicare →</Link>}{(orderCount===0||step===5)&&<p>Nu există acțiuni urgente pentru runda curentă.</p>}</div></section>
 
-      <div className="manager-two-columns">
+      </div>
+      <div className="manager-two-columns atelier-chart-grid">
         <section className="manager-chart-card rounded-[26px] border bg-white p-5">
           <div className="mb-4 flex items-center gap-2"><BarChart3 className="size-5" /><h3 className="font-serif text-xl font-semibold">Top produse</h3></div><div className="mb-4 flex flex-wrap gap-2"><Button size="sm" variant={chartMode==="amount"?"default":"outline"} onClick={()=>setChartMode("amount")}>Valoare</Button><Button size="sm" variant={chartMode==="count"?"default":"outline"} onClick={()=>setChartMode("count")}>Poziții comandate</Button></div>
           {topProducts.length ? <div className="space-y-3">{topProducts.map((product) => (
             <div key={product.name}>
               <div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate">{product.name}</span><strong>{chartMode==='amount'?lei(product.bani)+' lei':product.count+' poziții'}</strong></div>
-              <div className="manager-chart-track h-2 overflow-hidden rounded-full bg-[#dfe8dc]"><div className="manager-progress h-full rounded-full bg-[#63865d]" style={{ width: `${Math.max(8, (chartMode==='amount'?product.bani:product.count) / maxTop * 100)}%` }} /></div>
+              <div className="manager-chart-track atelier-bar-track h-2 overflow-hidden rounded-full bg-[#dfe8dc]"><div className="manager-progress atelier-chart-fill h-full rounded-full bg-[#63865d]" style={{ width: `${Math.max(0,(chartMode==='amount'?product.bani:product.count) / maxTop * 100)}%` }} /></div>
             </div>
           ))}</div> : <p className="text-sm text-[#74837b]">Încă nu sunt comenzi în runda curentă.</p>}
         </section>
@@ -274,8 +301,9 @@ export default function AdminWowDashboard() {
           </div>
           <div className="space-y-2">
             {stageCounts.map(({ stage, count }) => (
-              <div key={stage} className="flex items-center justify-between rounded-2xl bg-[#f4f7f1] px-4 py-3 text-sm">
-                <span>{stage}</span><strong>{count}</strong>
+              <div key={stage} className="atelier-stage-row">
+                <div><span>{stage}</span><strong>{count}</strong></div>
+                <div className="atelier-bar-track" role="meter" aria-label={stage} aria-valuemin={0} aria-valuemax={Math.max(1,orderCount)} aria-valuenow={count}><div className="atelier-chart-fill atelier-stage-fill" style={{width:(orderCount?count/orderCount*100:0)+'%'}} /></div>
               </div>
             ))}
           </div>
@@ -283,8 +311,8 @@ export default function AdminWowDashboard() {
         </section>
       </div>
 
-      <section className="rounded-[26px] border bg-white p-5">
-        <p className="text-xs font-bold uppercase tracking-[.12em] text-[#7b8981]">Acțiuni rapide</p>
+      <section className="atelier-quick-panel rounded-[26px] border bg-white p-5">
+        <p className="manager-panel-kicker">Scurtături</p><h3 className="font-serif text-xl font-semibold">Acțiuni rapide</h3>
         <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <QuickLink to="/admin/comenzi" icon={<ShoppingBag className="size-4" />} title="Comenzi" text="Editare și export" />
           <QuickLink to="/admin/pregatire" icon={<PackageCheck className="size-4" />} title="Pregătire" text="QR și predare" />
@@ -308,7 +336,7 @@ function clearStat(event:PointerEvent<HTMLElement>){
   event.currentTarget.style.removeProperty('--stat-y');
 }
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return <div className="manager-stat manager-kpi rounded-[24px] border bg-white p-4 sm:p-5" onPointerMove={moveStat} onPointerLeave={clearStat}><div className="manager-kpi-icon mb-3 flex size-10 items-center justify-center rounded-2xl bg-[#edf3e8] text-[#315b32]">{icon}</div><p className="text-xs uppercase tracking-[.08em] text-[#7b8981]">{label}</p><strong className="mt-1 block font-serif text-3xl tabular-nums">{value}</strong></div>;
+  return <div className="manager-stat manager-kpi atelier-kpi rounded-[24px] border bg-white p-4 sm:p-5" onPointerMove={moveStat} onPointerLeave={clearStat}><div className="manager-kpi-icon mb-3 flex size-10 items-center justify-center rounded-2xl bg-[#edf3e8] text-[#315b32]">{icon}</div><p className="text-xs uppercase tracking-[.08em] text-[#7b8981]">{label}</p><strong className="mt-1 block font-serif text-3xl tabular-nums">{value}</strong></div>;
 }
 
 function QuickLink({ to, icon, title, text }: { to: string; icon: React.ReactNode; title: string; text: string }) {

@@ -35,28 +35,28 @@ const navigationGroups = [
   { id:'overview', label:'Privire generală', items:[
     { section:'dashboard', to:'/admin', label:'Dashboard', icon:LayoutDashboard, end:true },
   ]},
-  { id:'round', label:'01 · Runda de comandă', items:[
+  { id:'round', label:'Runda de comandă', items:[
     { section:'schedule', to:'/admin/program', label:'Program și termen', icon:CalendarClock },
     { section:'goals', to:'/admin/praguri', label:'Praguri colective', icon:Target },
   ]},
-  { id:'operations', label:'02 · Operațiuni', items:[
+  { id:'operations', label:'Operațiuni', items:[
     { section:'orders', to:'/admin/comenzi', label:'Comenzi', icon:ShoppingBag },
     { section:'supplier', to:'/admin/furnizor', label:'Furnizor', icon:ClipboardCheck },
     { section:'packing', to:'/admin/pregatire', label:'Pregătire & ridicare', icon:ScanLine },
     { section:'clients', to:'/admin/clienti', label:'Clienți', icon:Users },
   ]},
-  { id:'catalog', label:'03 · Catalog', items:[
+  { id:'catalog', label:'Catalog', items:[
     { section:'products', to:'/admin/produse', label:'Produse', icon:Package },
   ]},
-  { id:'communication', label:'04 · Comunicare', items:[
+  { id:'communication', label:'Comunicare', items:[
     { section:'campaign', to:'/admin/viber', label:'Campanie Viber', icon:MessageCircle },
     { section:'telegram', to:'/admin/telegram', label:'Telegram', icon:Send },
   ]},
-  { id:'finance', label:'05 · Finanțe', items:[
+  { id:'finance', label:'Finanțe', items:[
     { section:'payments', to:'/admin/plati', label:'Plăți / MIA', icon:WalletCards },
     { section:'finance', to:'/admin/finante', label:'Reconciliere', icon:BarChart3 },
   ]},
-  { id:'system', label:'06 · Sistem', items:[
+  { id:'system', label:'Sistem', items:[
     { section:'history', to:'/admin/istoric', label:'Istoric', icon:History },
     { section:'settings', to:'/admin/setari', label:'Setări', icon:Settings },
   ]},
@@ -167,7 +167,7 @@ export default function AdminLayout({
   const secondaryActive = secondaryGroups.some(group => group.items.some(item => item.section === section));
 
   return (
-    <main data-manager-theme={theme} data-manager-compact={compact ? "true" : "false"} className="manager-shell manager-premium min-h-screen bg-[#f2f5ed] text-[#173d2c]">
+    <main data-manager-section={section} data-manager-theme={theme} data-manager-compact={compact ? "true" : "false"} className="manager-shell manager-premium manager-atelier min-h-screen bg-[#f2f5ed] text-[#173d2c]">
       <div className="manager-frame grid min-h-screen w-full min-w-0">
         <aside className="manager-aside min-w-0 border-b border-[#d9e3d7] bg-white/90 lg:border-b-0 lg:border-r">
           <div className="manager-aside-brand flex items-center justify-between gap-2 px-4 py-4 lg:px-4">
@@ -175,7 +175,7 @@ export default function AdminLayout({
               <img src="/valera-logo.svg?v=8" alt="Bunătăți cu Valera" className="size-11 shrink-0 rounded-full border border-[#d9e3d7] bg-white object-cover" />
               <div className="manager-brand-copy min-w-0">
                 <strong className="block truncate font-serif text-lg">Bunătăți Manager</strong>
-                <span className="block text-xs">STUDIO PRIVAT</span>
+                <span className="block text-xs">ATELIER · SPAȚIU PRIVAT</span>
               </div>
             </Link>
             <button type="button" onClick={toggleCompact} className="manager-rail-toggle hidden lg:grid" aria-label={compact ? "Extinde meniul" : "Restrânge meniul"} aria-expanded={!compact} title={compact ? "Extinde meniul" : "Restrânge meniul"}>{compact?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button>
@@ -227,7 +227,7 @@ export default function AdminLayout({
         </aside>
 
         <div className="min-w-0">
-          <header className="manager-header border-b border-[#d9e3d7] bg-white/75 px-4 py-5 backdrop-blur sm:px-7 lg:px-8">
+          <header className="manager-header atelier-manager-header border-b border-[#d9e3d7] bg-white/75 px-4 py-5 backdrop-blur sm:px-7 lg:px-8">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[.12em] text-[#8b6b3f]">{copy.eyebrow}</p>
@@ -238,7 +238,7 @@ export default function AdminLayout({
             </div>
           </header>
 
-          <div className="manager-content min-w-0 p-3 sm:p-6 lg:p-8" data-section={section} key={section}>{children}</div>
+          <div className="manager-content atelier-manager-content min-w-0 p-3 sm:p-6 lg:p-8" data-section={section} key={section}>{children}</div>
         </div>
       </div>
       <nav className="manager-tabbar lg:hidden" aria-label="Navigare rapidă">
