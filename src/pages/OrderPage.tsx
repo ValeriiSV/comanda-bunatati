@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent, type SetStateAction } from 'react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { formatKg } from '@/lib/collectiveKg';
 import {
   CalendarDays,
   BellRing,
-  ArrowDownRight,
+  ChevronLeft,
   MessageCircle,
   CheckCircle2,
   ChevronRight,
@@ -15,11 +17,9 @@ import {
   RotateCcw,
   Search,
   ShoppingBag,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SimpleQrCode from '@/components/SimpleQrCode';
-import CollectiveGoalBadge from '@/components/CollectiveGoalBadge';
 import SmartBasketCard from '@/components/SmartBasketCard';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -232,52 +232,78 @@ function scrollCatalog() {
   document.getElementById('catalog-selectie')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
-const HERO_FEATURES = ['mango-uscat', 'caju', 'miere-salcam'];
+const HERO_FEATURES = ['caju', 'mango-uscat', 'miere-salcam'];
 
 function PremiumProductStage({ products, onChoose }: { products: ManagedProduct[]; onChoose: (p: Product) => void }) {
-  const featured = HERO_FEATURES.map((id) => products.find((p) => p.id === id)).filter((p): p is ManagedProduct => Boolean(p));
-  if (!featured.length) return null;
-  return <div className="premium-stage">
-    <div className="premium-stage-ring premium-stage-ring--outer" aria-hidden="true"/>
-    <div className="premium-stage-ring premium-stage-ring--inner" aria-hidden="true"/>
-    <div className="premium-stage-base" aria-hidden="true"/>
-    <div className="premium-stage-deck">
-      {featured.map((p, i) => {
-        const index = featured.length === 3 ? i : i === 0 ? 1 : 2;
-        return <button key={p.id} type="button" className={`premium-feature premium-feature--${index}`} onClick={() => onChoose(p)} aria-label={`Vezi ${p.name} în catalog`}>
-          <img src={productImage(p)} alt="" decoding="async" onError={(event) => { const fallback = productImageFallback(p); if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback; }} />
-          <span className="premium-feature-content"><strong>{p.id === 'mango-uscat' ? 'Mango' : p.id === 'miere-salcam' ? 'Miere' : p.name}</strong>{index === 1 && <small>{priceLabel(p)}</small>}</span>
-        </button>;
-      })}
-    </div>
-    <span className="premium-stage-caption"><span/> SELECȚIA TA, ÎNTR-UN SINGUR LOC</span>
+  const featured = HERO_FEATURES.map(id => products.find(p => p.id === id)).filter((p): p is ManagedProduct => Boolean(p));
+  const [index, setIndex] = useState(0);
+  const photo = useRef<HTMLImageElement>(null);
+  const floating = useRef<HTMLButtonElement>(null);
+  const activeIndex = featured.length ? index % featured.length : 0;
+  const product = featured[activeIndex];
+  useEffect(() => {
+    if (!photo.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(photo.current, {opacity:.6, scale:1.12}, {opacity:1,scale:1.055,duration:.65,ease:'power3.out'});
+      gsap.fromTo(floating.current, {opacity:.7,y:10}, {opacity:1,y:0,duration:.5,ease:'power2.out'});
+    });
+    return () => ctx.revert();
+  }, [product?.id]);
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = event.currentTarget.getBoundingClientRect();
+    const x = (r.left + r.width / 2 - event.clientX) / 25;
+    const y = (r.top + r.height / 2 - event.clientY) / 25;
+    gsap.to(photo.current,{x,y,duration:.65,overwrite:'auto'});
+    gsap.to(floating.current,{x:-x*.55,y:-y*.55,duration:.65,overwrite:'auto'});
+  };
+  if (!product) return <div className="atelier-vitrine atelier-vitrine-empty" aria-hidden="true"/>;
+  return <div className="atelier-vitrine" onPointerMove={move} onPointerLeave={() => {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) gsap.to([photo.current,floating.current],{x:0,y:0,duration:.55,overwrite:'auto'});
+  }}>
+    <img ref={photo} key={product.id} src={productImage(product)} alt={product.name} className="atelier-vitrine-image" onError={event=>{const fallback=productImageFallback(product);if(event.currentTarget.getAttribute('src')!==fallback) event.currentTarget.src=fallback;}} />
+    <button ref={floating} type="button" className="atelier-feature-label" onClick={() => onChoose(product)} aria-label={'Vezi '+product.name+' în catalog'}>
+      <small>În vitrină</small><strong>{product.name}</strong><b>{priceLabel(product)}</b>
+    </button>
+    {featured.length>1 && <div className="atelier-carousel">
+      <button type="button" onClick={()=>setIndex((activeIndex+featured.length-1)%featured.length)} aria-label="Produsul anterior"><ChevronLeft/></button>
+      <span aria-live="polite">{activeIndex+1} / {featured.length}</span>
+      <button type="button" onClick={()=>setIndex((activeIndex+1)%featured.length)} aria-label="Produsul următor"><ChevronRight/></button>
+    </div>}
   </div>;
 }
 
-function ScheduleNotice({ schedule, compact = false }: { schedule: OrderSchedule; compact?: boolean }) {
-  const countdown = useCountdown(schedule.dates[0], schedule.cutoffTime);
-  return (
-    <div className={`glass glass-shine rounded-2xl ${compact ? 'p-3' : 'p-4 sm:p-5'}`}>
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f7dfb8]/75 text-[#8b581c] shadow-sm backdrop-blur-md"><CalendarDays className="size-4" /></span>
-        <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[.1em] text-[#9a6222]">{schedule.closed ? 'Comandă închisă' : 'Următoarea comandă'}</p>
-          {schedule.dates.length > 0 ? (
-            <>
-              <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-sm font-semibold text-[#5d4527]">
-                {schedule.dates.map((date, index) => <span key={date}>{formatOrderDate(date)}{index < schedule.dates.length - 1 ? ' •' : ''}</span>)}
-              </div>
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/55 px-2.5 py-1 text-xs font-semibold text-[#6c5538]"><Clock className="size-3.5" /> {countdown}</p>
-            </>
-          ) : (
-            <p className="mt-1.5 text-sm text-[#6f796f]">{schedule.message || 'Data următoarei comenzi va fi anunțată în curând.'}</p>
-          )}
-          {schedule.message && schedule.dates.length > 0 && <p className="mt-2 text-xs leading-5 text-[#7d674d]">{schedule.message}</p>}
-          {!schedule.closed && schedule.dates.length > 0 && <ReminderButton schedule={schedule} />}
-        </div>
-      </div>
+function ScheduleNotice({ schedule }: { schedule: OrderSchedule }) {
+  const countdown=useCountdown(schedule.dates[0],schedule.cutoffTime);
+  return <div className="atelier-status-panel">
+    <span className="atelier-clock"><CalendarDays aria-hidden="true"/></span>
+    <div className="min-w-0 flex-1">
+      <p className="atelier-status-label">{schedule.closed ? 'Comandă închisă' : 'Termenul rundei'}</p>
+      <h3>{schedule.closed ? 'Runda s-a încheiat' : countdown + (schedule.dates[0] ? ' rămase' : '')}</h3>
+      {schedule.dates.length > 0 && <p className="atelier-status-date">{schedule.dates.map((d,i)=>formatOrderDate(d)+(i===0&&schedule.cutoffTime ? ' · ora '+schedule.cutoffTime : '')).join(' / ')}</p>}
+      {schedule.message && <p className="atelier-status-message">{schedule.message}</p>}
+      {!schedule.closed && schedule.dates.length > 0 && <ReminderButton schedule={schedule}/>}
     </div>
-  );
+  </div>;
+}
+
+function AtelierGoal({totalGrams,targetGrams}:{totalGrams:number;targetGrams:number}) {
+  const percent=Math.min(100,Math.max(0,Math.floor(totalGrams*100/targetGrams)));
+  const fill=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if (!fill.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const tween=gsap.fromTo(fill.current,{scaleX:0},{scaleX:1,duration:1.1,ease:'power3.out'});
+    return ()=>{tween.kill();};
+  },[targetGrams]);
+  return <section className="atelier-status-panel atelier-goal">
+    <div className="atelier-donut" style={{background:'conic-gradient(#bd9560 '+percent+'%, #eee8dd 0)'}}><span>{percent}%</span></div>
+    <div className="min-w-0 flex-1">
+      <p className="atelier-status-label">Prag colectiv</p>
+      <div className="atelier-goal-title"><h3>{formatKg(totalGrams)} din {formatKg(targetGrams)} kg</h3><b>{totalGrams>=targetGrams ? 'Prag atins ✓' : 'Mai lipsesc '+formatKg(targetGrams-totalGrams)+' kg'}</b></div>
+      <div role="progressbar" aria-label="Progresul rundei în kilograme" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="atelier-meter"><div ref={fill} style={{width:percent+'%'}}/></div>
+      <p className="atelier-status-date">Ultimul total publicat de manager. Fără reducere automată.</p>
+    </div>
+  </section>;
 }
 
 function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }: {
@@ -434,9 +460,14 @@ export default function OrderApp() {
   const { stats } = usePublicOrderMeta();
   const targetGrams = useRoundKgGoal(schedule.roundId);
   const products = useMemo(() => firestoreProducts.filter((product) => product.active !== false), [firestoreProducts]);
-  const [activeCategory, setActiveCategory] = useState<Category>('Nuci');
+  const [activeCategory, setActiveCategory] = useState<Category>('Toate');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Cart>({});
+  const [draft, setDraft] = useState<Cart>({});
+  const [cartOpen, setCartOpen] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const feedbackTimer = useRef<number | undefined>(undefined);
+  useEffect(()=>()=>window.clearTimeout(feedbackTimer.current),[]);
   const [favorites, setFavorites] = useState<Set<string>>(() => readFavorites());
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [lastOrder, setLastOrder] = useState<LastOrder | null>(() => readLastOrder());
@@ -446,7 +477,7 @@ export default function OrderApp() {
   const categoryCounts = useMemo(() => Object.fromEntries(displayCategories.map((category) => [category, products.filter((product) => product.category === category).length])) as Record<Category, number>, [displayCategories, products]);
 
   const filtered = useMemo(() => products
-    .filter((product) => product.category === activeCategory)
+    .filter((product) => activeCategory === 'Toate' || (activeCategory === 'Noutăți' ? isNewProduct(product) : product.category === activeCategory))
     .filter((product) => product.name.toLowerCase().includes(search.toLowerCase()))
     .filter((product) => !favoritesOnly || favorites.has(product.id))
     .sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id))), [activeCategory, search, products, favoritesOnly, favorites]);
@@ -469,7 +500,7 @@ export default function OrderApp() {
     return () => observer.disconnect();
   }, [filtered]);
 
-  const freshProducts = useMemo(() => products.filter((product) => isNewProduct(product)).slice(0, 9), [products]);
+  const freshProducts = useMemo(() => products.filter((product) => isNewProduct(product)), [products]);
   const itemCount = Object.values(cart).filter(Boolean).length;
   const total = products.reduce((sum, product) => sum + linePrice(product, cart[product.id] || 0), 0);
   const round = currentRoundLabel(schedule, stats.roundLabel);
@@ -480,6 +511,25 @@ export default function OrderApp() {
     setCart((current) => ({ ...current, [productId]: Math.min(product?.stockLimit || Number.MAX_SAFE_INTEGER, Math.max(0, (current[productId] || 0) + delta)) }));
   };
 
+  const chooseCategory = (category: Category) => {
+    setActiveCategory(category); setFavoritesOnly(false);
+  };
+  const chooseFavorites = () => {
+    setActiveCategory('Toate'); setFavoritesOnly(v=>!v);
+    window.setTimeout(scrollCatalog, 40);
+  };
+  const remainingFor = (p: Product) => p.stockLimit && p.stockLimit>0
+    ? Math.max(0,Math.floor((p.stockLimit-(cart[p.id]||0))/p.stepGrams)*p.stepGrams)
+    : Number.MAX_SAFE_INTEGER;
+  const selectedFor = (p: Product) => Math.min(remainingFor(p), Math.max(p.stepGrams, draft[p.id]||p.stepGrams));
+  const addSelected = (p: Product) => {
+    const selected=selectedFor(p);
+    if (selected < p.stepGrams) return;
+    change(p.id,selected);
+    setFeedback(p.name+' · '+quantityLabel(p,selected)+' adăugate');
+    window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current=window.setTimeout(()=>setFeedback(''),1800);
+  };
   const toggleFavorite = (id: string) => {
     setFavorites((current) => {
       const next = new Set(current);
@@ -505,158 +555,102 @@ export default function OrderApp() {
   };
 
   return (
-    <main className="liquid-page responsive-catalog premium-catalog min-h-screen pb-28 text-[#173d2c] lg:pb-0">
-      <header className="premium-topbar page-enter sticky top-0 z-40 px-2 backdrop-blur-xl">
-        <div className="premium-nav glass glass-shine mx-auto my-2 flex h-16 w-full items-center justify-between rounded-[24px] px-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <img src="/valera-logo.svg?v=7" alt="Bunătăți împreună cu Valera" className="size-12 shrink-0 rounded-full border border-white/70 bg-white/65 object-cover shadow-sm" />
-            <div className="min-w-0"><p className="premium-brand truncate font-bold leading-none">Bunătăți <span className="premium-brand-mid">împreună </span><span className="premium-brand-accent">cu Valera</span></p><p className="mt-1 truncate text-xs text-[#74837b]">{round}</p></div>
-          </div>
-          <div className="ml-2 flex shrink-0 gap-1.5">
-            <a href="https://t.me/svbinace_bot" target="_blank" rel="noreferrer" aria-label="Deschide botul Telegram" className="premium-nav-button glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#315b32] sm:text-sm"><MessageCircle className="size-4"/><span className="hidden sm:inline">Telegram</span></a>
-            <Link aria-label="Statusul comenzii" className="premium-nav-button glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#315b32] transition hover:bg-white/75 sm:text-sm" to="/status"><PackageCheck className="size-4" /><span className="hidden sm:inline">Status</span></Link>
+    <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+    <main className="liquid-page responsive-catalog premium-catalog atelier-page">
+      <header className="atelier-topbar">
+        <div className="atelier-wrap atelier-nav">
+          <a href="#" className="atelier-brand" aria-label="Bunătăți cu Valera">
+            <img src="/valera-logo.svg?v=7" alt="" />
+            <div><strong>Bunătăți cu Valera</strong><small>{round}</small></div>
+          </a>
+          <nav className="atelier-links" aria-label="Meniu principal">
+            <button type="button" onClick={()=>{chooseCategory('Toate');setSearch('');scrollCatalog();}}>Catalog</button>
+            <button type="button" onClick={chooseFavorites}>Preferate</button>
+            <button type="button" onClick={()=>document.getElementById('atelier-round')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>Runda curentă</button>
+          </nav>
+          <div className="atelier-nav-actions">
+            <a href="https://t.me/svbinace_bot" target="_blank" rel="noreferrer" aria-label="Deschide botul Telegram" className="atelier-icon-link"><MessageCircle/><span>Telegram</span></a>
+            <Link aria-label="Statusul comenzii" className="atelier-icon-link" to="/status"><PackageCheck/><span>Status</span></Link>
+            <SheetTrigger render={<button type="button" className="atelier-basket" aria-label="Deschide coșul"/>}><ShoppingBag/><span className="atelier-basket-label">Coșul meu</span><b>{itemCount}</b></SheetTrigger>
           </div>
         </div>
       </header>
 
-      <div className="catalog-layout mx-auto w-full">
-        <section className="min-w-0 px-4 py-5 sm:px-8 lg:py-7">
-          <div className="premium-hero relative mb-6 text-white">
-            <div className="premium-hero-inner">
-              <div className="hero-copy premium-hero-copy">
-                <div className="premium-hero-meta">
-                  <span className={`premium-live ${schedule.closed ? 'premium-live--closed' : ''}`}><span/> {schedule.closed ? 'Comandă închisă' : 'Comandă deschisă'}</span>
-                  <span className="premium-hero-countdown"><Clock className="size-3.5"/> {countdown}</span>
-                </div>
-                <p className="premium-overline">{round}</p>
-                <h1>Gusturi de care<br/> <em>te îndrăgostești.</em></h1>
-                <p className="premium-hero-description">Nuci, fructe uscate și delicii alese. Descoperă ce-ți place, iar noi comandăm împreună.</p>
-                <button type="button" className="premium-hero-cta" onClick={scrollCatalog}>Explorează catalogul <ArrowDownRight className="size-5"/></button>
-              </div>
-              <PremiumProductStage products={products} onChoose={(p) => {
-                setActiveCategory(p.category); setSearch(''); setFavoritesOnly(false);
-                window.setTimeout(scrollCatalog, 70);
-              }}/>
-            </div>
-            <div className="premium-hero-footer"><span><ShoppingBag className="size-4"/> Comandă colectivă</span><span><Heart className="size-4"/> Preferatele tale</span><span><PackageCheck className="size-4"/> Urmărire comandă</span></div>
+      <div className="atelier-wrap atelier-main">
+        <section className="atelier-hero">
+          <div className="hero-copy atelier-hero-copy">
+            <div className="atelier-hero-meta"><span className={schedule.closed?'atelier-is-closed':''}>{schedule.closed?'Comandă închisă':'Comandă deschisă'}</span><span><Clock className="size-3.5"/> {countdown}</span></div>
+            <p className="atelier-tag">{round}</p>
+            <h1>Gusturi bune.<span>Împreună.</span></h1>
+            <p className="atelier-intro">Descoperă colecția de nuci, fructe uscate și bunătăți. Alege cantitatea, iar noi comandăm împreună.</p>
+            <button type="button" className="atelier-cta" onClick={()=>{chooseCategory('Toate');setSearch('');scrollCatalog();}}>Descoperă colecția <Plus className="size-4"/></button>
           </div>
-
-          {targetGrams && schedule.roundLabel && stats.roundLabel === schedule.roundLabel && <div className="mb-5">
-            <CollectiveGoalBadge totalGrams={Math.max(0, stats.totalGrams)} targetGrams={targetGrams} note="Ultimul total publicat de manager. Prețurile nu se schimbă la atingerea pragului." />
-          </div>}
-          <SmartBasketCard history={orderHistory} products={products} onApply={setCart} />
-
-          <div className={`mb-5 grid gap-3 ${lastOrder ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
-            <ScheduleNotice schedule={schedule} />
-            {lastOrder && (
-              <div className="glass glass-shine rounded-2xl p-4 sm:p-5">
-                <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.1em] text-[#7f6a4b]">Comanda ta anterioară</p><strong className="mt-1 block text-lg">{lastOrder.orderCode}</strong><p className="mt-1 text-xs text-[#74837b]">{money(lastOrder.totalLei)} lei</p></div><RotateCcw className="size-5 text-[#58745c]" /></div>
-                <Button onClick={restoreLastOrder} variant="outline" className="glass-chip mt-4 w-full rounded-xl"><RotateCcw /> Comandă din nou</Button>
-              </div>
-            )}
-          </div>
-
-          {error && <p className="mb-4 rounded-xl bg-amber-50/80 p-3 text-sm text-amber-800 backdrop-blur-lg">{error}</p>}
-
-          {freshProducts.length > 0 && (
-            <section className="mb-6">
-              <div className="mb-3 flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.13em] text-[#9a6222]">Descoperă</p><h2 className="font-serif text-2xl font-semibold">Nou în catalog</h2></div><span className="text-xs text-[#819087]">Produse noi</span></div>
-              <div className="catalog-new-grid grid gap-3 pb-2">
-                {freshProducts.map((product) => (
-                  <button key={product.id} onClick={() => { setActiveCategory(product.category); window.setTimeout(() => document.getElementById(`product-${product.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }} className="glass interactive-glass group relative min-w-0 overflow-hidden rounded-[22px] text-left" onPointerMove={glassMove}>
-                    <div className="relative h-28 overflow-hidden bg-[#dce7d7]"><img src={productImage(product)} alt={product.name} className="size-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" onError={(event) => {
-  const fallback = productImageFallback(product);
-  if (!event.currentTarget.src.endsWith(fallback)) event.currentTarget.src = fallback;
-}} /><div className="absolute inset-0 bg-gradient-to-t from-[#173d2c]/70 to-transparent" /><span className="absolute bottom-2 left-2 rounded-full bg-[#f5dcae]/90 px-2.5 py-1 text-[11px] font-bold text-[#714b20] backdrop-blur-md">NOU</span></div>
-                    <div className="p-3"><strong className="line-clamp-2 block text-sm">{product.name}</strong><span className="mt-1 block text-xs text-[#7a8880]">{priceLabel(product)}</span></div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <div id="catalog-selectie" className="premium-category-dock category-dock glass-strong lg:sticky lg:top-[76px] z-30 mb-6 rounded-[26px] p-2.5">
-            <div className="premium-category-scroll flex gap-2 pb-1">
-              {displayCategories.map((category) => (
-                <button
-                  key={category}
-                  onClick={() => setActiveCategory(category)}
-                  aria-pressed={activeCategory === category}
-                  className={`shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold transition ${activeCategory === category ? 'bg-[#173d2c] text-white shadow-lg' : 'glass-chip text-[#54685e] hover:bg-white/78'}`}
-                >
-                  <span className="mr-1.5">{getCategoryExperience(category).icon}</span>{category}<span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${activeCategory === category ? 'bg-white/15' : 'bg-[#173d2c]/7'}`}>{categoryCounts[category]}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div><p className="premium-section-kicker">COLECȚIA BUNĂTĂȚI</p><h2 className="font-serif text-3xl font-semibold">{activeCategory}</h2><p className="mt-1 text-sm text-[#74837b]">{getCategoryExperience(activeCategory).note}</p></div>
-            <div className="flex w-full gap-2 sm:w-auto">
-              <button onClick={() => setFavoritesOnly((value) => !value)} aria-label="Filtrează favoritele" aria-pressed={favoritesOnly} className={`glass-chip inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold ${favoritesOnly ? 'bg-[#173d2c] text-white' : 'text-[#53665c]'}`}><Heart className={`size-4 ${favoritesOnly ? 'fill-current' : ''}`} /> {favorites.size}</button>
-              <label className="glass relative block min-w-0 flex-1 rounded-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[#708078]" />
-                <Input value={search} onChange={(event) => setSearch(event.target.value)} className="h-11 rounded-full border-transparent bg-transparent pl-10 shadow-none focus-visible:ring-[#769277]/40" placeholder="Caută un produs" />
-              </label>
-            </div>
-          </div>
-
-          <div className="mb-3 flex justify-end"><span className="text-sm text-[#839087]">{loading ? 'Se încarcă…' : `${filtered.length} produse`}</span></div>
-
-          <div ref={catalogGrid} className="catalog-product-grid grid gap-4">
-            {filtered.map((product: ManagedProduct) => {
-              const amount = cart[product.id] || 0;
-              const favorite = favorites.has(product.id);
-              const fresh = isNewProduct(product);
-              const visual = getCategoryExperience(product.category);
-              const productPhoto = productImage(product);
-              return (
-                <article id={`product-${product.id}`} key={product.id} onPointerMove={glassMove} onPointerLeave={resetTilt} className={`product-card premium-product-card glass interactive-glass glass-card-hover overflow-hidden rounded-[26px] ${amount ? 'ring-2 ring-[#8daa82]/45' : ''}`}>
-                  <div className="premium-product-photo relative overflow-hidden bg-[#dfe9db]">
-                    <img src={productPhoto} alt={product.name} loading="lazy" decoding="async" className="size-full object-cover transition duration-500 hover:scale-105" onError={(event) => {
-  const fallback = productImageFallback(product);
-  if (!event.currentTarget.src.endsWith(fallback)) event.currentTarget.src = fallback;
-}} />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#173d2c]/72 via-transparent to-black/10" />
-                    <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-                      <span className="grid size-10 place-items-center rounded-2xl bg-white/72 text-lg shadow-sm backdrop-blur-xl">{visual.icon}</span>
-                      <button onClick={() => toggleFavorite(product.id)} aria-label={favorite ? 'Scoate din favorite' : 'Adaugă la favorite'} className={`favorite-pop grid size-10 place-items-center rounded-full border border-white/35 backdrop-blur-xl transition ${favorite ? 'bg-[#173d2c]/82 text-white' : 'bg-white/65 text-[#315b32]'}`}><Heart key={favorite ? 'saved' : 'unsaved'} className={`size-4 ${favorite ? 'favorite-icon--saved fill-current' : ''}`} /></button>
-                    </div>
-                    <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex gap-1.5">{fresh && <span className="rounded-full bg-[#e4f2d8]/92 px-2.5 py-1 text-[11px] font-bold text-[#315b32] backdrop-blur-md">Nou</span>}{product.promo && <span className="rounded-full bg-[#fff0d9]/92 px-2.5 py-1 text-[11px] font-bold text-[#a65d13] backdrop-blur-md">Promo</span>}</div>
-                      <span className="rounded-full bg-white/82 px-2.5 py-1 text-[11px] font-bold text-[#744e25] backdrop-blur-xl">{priceLabel(product)}</span>
-                    </div>
-                  </div>
-                  <div className="premium-product-info p-5">
-                    <h3 className="min-h-12 text-[17px] font-semibold leading-6">{product.name}</h3>
-                    {amount ? (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="glass-chip flex items-center gap-1 rounded-full p-1"><Button variant="ghost" size="icon-sm" className="rounded-full" onClick={() => change(product.id, -product.stepGrams)}><Minus /></Button><strong key={amount} className="cart-feedback min-w-14 rounded-lg px-1.5 py-1 text-center text-sm">{quantityLabel(product, amount)}</strong><Button variant="ghost" size="icon-sm" className="rounded-full" onClick={() => change(product.id, product.stepGrams)}><Plus /></Button></div><strong className="shrink-0">{money(linePrice(product, amount))} lei</strong></div>
-                    ) : (
-                      <Button onClick={() => change(product.id, product.stepGrams)} variant="outline" className="add-to-cart glass-chip mt-4 h-10 w-full rounded-xl border-white/60 text-[#315b32] hover:bg-white/75"><Plus /> Adaugă {quantityLabel(product, product.stepGrams)}</Button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {!filtered.length && <div className="glass mt-4 rounded-[24px] p-8 text-center text-sm text-[#74837b]">Nu am găsit produse după filtrul ales.</div>}
+          <PremiumProductStage products={products} onChoose={(p)=>{chooseCategory(p.category);setSearch('');window.setTimeout(()=>document.getElementById('product-'+p.id)?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}),80);}}/>
         </section>
 
-        <aside className="sticky top-20 hidden h-[calc(100dvh-5rem)] min-w-0 p-3 pl-0 lg:block">
-          <div className="premium-cart glass-strong glass-shine flex h-full min-h-0 flex-col overflow-hidden rounded-[28px]">
-            <div className="premium-cart-header border-b border-white/60 px-5 py-5"><p className="premium-section-kicker">COȘUL TĂU</p><h2 className="font-serif text-2xl font-semibold">Comanda mea</h2><p className="mt-1 text-sm text-[#74837b]">{itemCount ? `${itemCount} produse alese` : 'Alege produsele din catalog'}</p></div>
-            <div className="min-h-0 flex-1"><CartPanel cart={cart} setCart={setCart} products={products} schedule={schedule} lastOrder={lastOrder} onSubmitted={handleSubmitted} /></div>
-          </div>
-        </aside>
-      </div>
+        <div id="atelier-round" className="atelier-status-strip">
+          <ScheduleNotice schedule={schedule}/>
+          {targetGrams && schedule.roundLabel && stats.roundLabel===schedule.roundLabel && <AtelierGoal totalGrams={Math.max(0,stats.totalGrams)} targetGrams={targetGrams}/>}
+        </div>
+        <SmartBasketCard history={orderHistory} products={products} onApply={setCart}/>
+        {lastOrder && <div className="glass glass-shine rounded-2xl mb-5 p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.1em] text-[#7f6a4b]">Comanda ta anterioară</p><strong className="mt-1 block text-lg">{lastOrder.orderCode}</strong><p className="mt-1 text-xs text-[#74837b]">{money(lastOrder.totalLei)} lei</p></div><Button onClick={restoreLastOrder} variant="outline" className="glass-chip rounded-xl"><RotateCcw/> Comandă din nou</Button></div></div>}
+        {error && <p className="mb-4 rounded-xl bg-amber-50/80 p-3 text-sm text-amber-800">{error}</p>}
 
-      <div className={`glass catalog-mobile-cart fixed inset-x-3 z-40 rounded-[24px] p-2 lg:hidden ${itemCount ? 'cart-dock--active' : ''}`}>
-        <Sheet>
-          <SheetTrigger render={<Button className="glass-dark h-13 w-full rounded-[20px] px-5 text-base text-white" />}><ShoppingBag /> Vezi comanda <span key={total} className={`ml-auto rounded-full px-2 py-1 ${total > 0 ? 'cart-feedback cart-feedback--total' : ''}`}>{money(total)} lei</span></SheetTrigger>
-          <SheetContent side="bottom" className="glass-strong max-h-[90dvh] rounded-t-[30px] border-white/70 bg-white/68"><SheetHeader className="border-b border-white/60 px-5 py-4"><SheetTitle className="font-serif text-2xl">Comanda mea</SheetTitle><SheetDescription>{itemCount ? `${itemCount} produse alese` : 'Coșul este gol'}</SheetDescription></SheetHeader><CartPanel cart={cart} setCart={setCart} products={products} schedule={schedule} lastOrder={lastOrder} onSubmitted={handleSubmitted} /></SheetContent>
-        </Sheet>
+        <section id="catalog-selectie" className="atelier-catalog">
+          <div className="atelier-section-head">
+            <div><p className="atelier-tag">Alege ce îți place</p><h2>Colecția Bunătăți</h2></div>
+            <label className="atelier-search"><Search size={18}/><Input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Caută un produs" aria-label="Caută un produs"/></label>
+          </div>
+          <div className="atelier-filters" aria-label="Categorii">
+            <button type="button" aria-pressed={!favoritesOnly&&activeCategory==='Toate'} onClick={()=>chooseCategory('Toate')}>Toate <small>{products.length}</small></button>
+            {freshProducts.length>0&&<button type="button" aria-pressed={!favoritesOnly&&activeCategory==='Noutăți'} onClick={()=>chooseCategory('Noutăți')}>Noutăți <small>{freshProducts.length}</small></button>}
+            {displayCategories.map(category=><button type="button" key={category} aria-pressed={!favoritesOnly&&activeCategory===category} onClick={()=>chooseCategory(category)}>{category}<small>{categoryCounts[category]}</small></button>)}
+            <button type="button" aria-label="Filtrează favoritele" aria-pressed={favoritesOnly} onClick={chooseFavorites}><Heart className={favoritesOnly?'fill-current':''}/> Preferate <small>{favorites.size}</small></button>
+          </div>
+          <div className="atelier-results"><span>{favoritesOnly?'Preferatele tale':activeCategory==='Noutăți'?'Nou în catalog':activeCategory==='Toate'?'Toate produsele':getCategoryExperience(activeCategory).note}</span><span>{loading?'Se încarcă…':filtered.length+' produse'}</span></div>
+          <div ref={catalogGrid} className="atelier-grid">
+            {filtered.map(product=>{
+              const favorite=favorites.has(product.id);
+              const fresh=isNewProduct(product);
+              const selected=selectedFor(product);
+              const amount=cart[product.id]||0;
+              const available=remainingFor(product);
+              return <article id={'product-'+product.id} key={product.id} className={'product-card atelier-product '+(amount?'atelier-product-selected':'')} onPointerMove={glassMove} onPointerLeave={resetTilt}>
+                <div className="atelier-photo">
+                  <img src={productImage(product)} alt={product.name} loading="lazy" decoding="async" onError={event=>{const fallback=productImageFallback(product);if(event.currentTarget.getAttribute('src')!==fallback)event.currentTarget.src=fallback;}}/>
+                  <div className="atelier-badges">{fresh&&<span>Nou</span>}{product.promo&&<span>Promo</span>}{!fresh&&!product.promo&&<span>{product.category}</span>}</div>
+                  <button type="button" onClick={()=>toggleFavorite(product.id)} aria-label={favorite?'Scoate din favorite':'Adaugă la favorite'} aria-pressed={favorite} className={'favorite-pop atelier-heart '+(favorite?'atelier-heart-on':'')}><Heart className={favorite?'fill-current':''}/></button>
+                </div>
+                <div className="atelier-info">
+                  <h3>{product.name}</h3>
+                  <p className="atelier-price">{priceLabel(product)}</p>
+                  <div className="atelier-amount">
+                    <div className="atelier-stepper">
+                      <button type="button" disabled={selected<=product.stepGrams} aria-label={'Micșorează cantitatea '+product.name} onClick={()=>setDraft(v=>({...v,[product.id]:Math.max(product.stepGrams,selected-product.stepGrams)}))}><Minus/></button>
+                      <b>{quantityLabel(product,selected)}</b>
+                      <button type="button" disabled={selected+product.stepGrams>available} aria-label={'Mărește cantitatea '+product.name} onClick={()=>setDraft(v=>({...v,[product.id]:selected+product.stepGrams}))}><Plus/></button>
+                    </div>
+                    <span>{money(linePrice(product,selected))} lei</span>
+                  </div>
+                  {amount>0&&<p className="atelier-in-cart">În coș: {quantityLabel(product,amount)}</p>}
+                  <button type="button" className="atelier-add" disabled={selected<product.stepGrams} onClick={()=>addSelected(product)}>{selected<product.stepGrams?'Limita atinsă':'Adaugă în coș'}<Plus/></button>
+                </div>
+              </article>;
+            })}
+          </div>
+          {!filtered.length&&<div className="atelier-empty">Nu am găsit produse după filtrul ales.</div>}
+        </section>
       </div>
+      {itemCount>0&&<div className="atelier-cart-dock">
+        <div><strong key={total} className="cart-feedback">{money(total)} lei</strong><small>{itemCount} {itemCount===1?'produs selectat':'produse selectate'}</small></div>
+        <button type="button" onClick={()=>setCartOpen(true)}>Vezi comanda</button>
+      </div>}
+      <div className={'atelier-toast '+(feedback?'atelier-toast-show':'')} role="status" aria-live="polite">{feedback}</div>
+      <SheetContent side="right" className="atelier-cart-sheet">
+        <SheetHeader className="atelier-cart-header"><SheetTitle className="font-serif text-2xl">Comanda mea</SheetTitle><SheetDescription>{itemCount ? itemCount+' produse alese' : 'Coșul este gol'}</SheetDescription></SheetHeader>
+        <div className="min-h-0 flex-1"><CartPanel cart={cart} setCart={setCart} products={products} schedule={schedule} lastOrder={lastOrder} onSubmitted={handleSubmitted}/></div>
+      </SheetContent>
     </main>
+    </Sheet>
   );
 }
