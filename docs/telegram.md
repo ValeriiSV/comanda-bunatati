@@ -15,3 +15,9 @@
 - Colegii folosesc `/catalog`, `/catalog 2`, `/cauta caju`, `/program`, `/status CMD-A1B2C3`. Starea publicată nu include numele, telefonul, suma sau produsele comenzii.
 - Administratorul vede `/sumar` fără configurare Firebase suplimentară. Când accesul privat este activ, `/comenzi`, `/detalii CMD-A1B2C3`, `/plati`, `/ridicare` și `/finante` citesc runda activă. Nu modifică documente, nu trimit notificări automate și nu includ numere de telefon.
 - Pentru acces privat: creează în Firebase Authentication un utilizator separat Email/Password cu parolă aleatorie (nu folosi contul Manager). Adaugă în Firestore documentul privat `telegramAccess/reader` cu câmpul text `uid` egal cu UID-ul acelui utilizator. Publică regulile actualizate după verificarea diferențelor față de regulile live. Adaugă în Cloudflare Production `TELEGRAM_FIREBASE_READER_EMAIL`, `TELEGRAM_FIREBASE_READER_PASSWORD`, `TELEGRAM_FIREBASE_READER_UID` ca secrete și republică Pages. Verifică `/comenzi` din chatul privat autorizat. Pentru revocare, dezactivează utilizatorul și elimină documentul de autorizare.
+
+## Asistent conversațional gratuit
+Scrie direct în română, cu sau fără diacritice: „Cât costă 500 g caju și 1 kg migdale?”, „Ce pot lua de 200 lei?”, „Când se închide runda?”, „Câte kg mai lipsesc?”. Botul folosește catalogul curent, validează unitățile și pasul produsului, semnalează ambiguitatea și nu plasează comenzi. Calculul este estimativ. Pragul folosește numai statisticile publicate pentru aceeași rundă; afișează ultima actualizare.
+- „Cât am de achitat?” sau „Comenzile mele” solicită verificarea propriului contact și prezintă soldul și stările proprii.
+- Administrator: „Cine nu a achitat?” /datorii, „Lista pentru furnizor” /furnizor, „Rest de încasat” /finante. Centralizările sunt estimative și doar pentru citire.
+- Logica de intenții funcționează fără serviciu AI cu plată, iar acțiunile de notificare rămân manuale.

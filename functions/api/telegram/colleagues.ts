@@ -39,6 +39,8 @@ export async function personalPayment(env:Env,phone:string){
  const rest=Math.max(0,total-discount-paid);
  const ready=snapshot.closed&&orders.every(o=>o.supplierConfirmed);
  const lines=['💳 Comenzile tale · '+snapshot.label,'Comenzi: '+own.length,'Total: '+lei(total),'Reducere: '+lei(discount),'Total net: '+lei(total-discount),'Achitat: '+lei(paid), (ready?'Rest de achitat: ':'Rest estimativ: ')+lei(rest)];
+ lines.push('','📦 Starea comenzilor tale:',...own.slice(0,12).map(o=>'• '+o.code+' · '+o.status));
+ if(own.length>12)lines.push('Mai sunt '+(own.length-12)+' comenzi.');
  if(!ready)lines.push('⏳ Așteaptă confirmarea listei de către Valera. Nu achita încă.');
  else if(rest===0)lines.push('✅ Nu mai ai nimic de achitat.');
  else {

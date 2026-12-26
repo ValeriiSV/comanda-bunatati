@@ -1,16 +1,20 @@
 import { configured, json, telegram, type Env } from './_shared';
 import { personalPayment, verifyContact, subscribe, unsubscribe } from './colleagues';
-import { catalog, clean, isReaderConfigured, lei, normalize, privateOrders, productLine, setting } from './data';
+import { catalog, clean, isReaderConfigured, lei, normalize, privateOrders, productLine, setting, roundGoal } from './data';
+
+import {naturalIntent, searchAnswer, quoteAnswer, budgetAnswer, countdown, progressAnswer} from './smart';
+import {quantityLabel, type QuantityUnit} from '../../../src/lib/products';
 
 type Update = { message?: { text?: string; from?:{id?:number}; forward_origin?: unknown; forward_date?:number; contact?: {phone_number?:string;user_id?:number}; chat?: { id?: number; type?: string } } };
-const userMenu = [['🛒 Catalog','📅 Program'],['📦 Starea comenzii','💳 De achitat'],['🔔 Activează notificările','🔕 Oprește notificările']];
-const managerMenu = [['📋 Comenzi','💳 Plăți'],['📦 Ridicare','📊 Finanțe'],['📈 Sumar','📅 Program']];
+const userMenu = [['🛒 Catalog','📅 Program'],['📦 Starea comenzii','💳 De achitat'],['🎯 Prag colectiv','🧮 Asistent'],['🔔 Activează notificările','🔕 Oprește notificările']];
+const managerMenu = [['📋 Comenzi','💳 Plăți'],['📦 Ridicare','📊 Finanțe'],['📈 Sumar','📅 Program'],['📋 Lista furnizor','💰 Restanțe'],['🎯 Prag colectiv','🧮 Asistent']];
 const aliases: Record<string,string> = {
+ '🎯 Prag colectiv':'/prag','🧮 Asistent':'/asistent','📋 Lista furnizor':'/furnizor','💰 Restanțe':'/datorii',
  '🛒 Catalog':'/catalog','📅 Program':'/program','📦 Starea comenzii':'/status',
  '💳 De achitat':'/deachitat','🔔 Activează notificările':'/notificari','🔕 Oprește notificările':'/stopnotificari',
  '📋 Comenzi':'/comenzi','💳 Plăți':'/plati','📦 Ridicare':'/ridicare','📊 Finanțe':'/finante','📈 Sumar':'/sumar',
 };
-const adminOnly = new Set(['/admin','/comenzi','/plati','/ridicare','/finante','/sumar','/detalii']);
+const adminOnly = new Set(['/admin','/comenzi','/plati','/ridicare','/finante','/sumar','/detalii','/datorii','/furnizor']);
 const asNumber = (v:unknown) => typeof v==='number' && Number.isFinite(v) ? v : 0;
 const codePattern = /^(?:CMD-)?([A-Z0-9]{6,14})$/i;
 const stages = new Set(['Trimisă','Confirmată','Comandată furnizorului','Gata de ridicare','Predată','Anulată','Respinsă']);
@@ -30,10 +34,20 @@ function chișinăuNow() {
 async function render(command:string, arg:string, raw:string, isAdmin:boolean, id:number, env:Env) {
  const page = /^\d{1,5}$/.test(arg) ? Number(arg) : 1;
  if (adminOnly.has(command)&&!isAdmin) return 'Comanda este disponibilă doar administratorului.';
+ if(command==='/asistent')return ['🧮 Asistentul Bunătăți','Scrie-mi în cuvintele tale:', '• Cât costă 500 g caju și 1 kg migdale?', '• Ce pot lua de 200 lei?', '• Când se închide runda?', '• Câte kg mai lipsesc?', '• Cât am de achitat?',...(isAdmin?['• Cine nu a achitat?', '• Lista pentru furnizor', '• Rest de încasat']:[]),'Calculele sunt estimative; comenzile nu sunt plasate automat.'].join('\n');
+ if (command==='/intreaba'||command==='/calculeaza'||command==='/buget'){
+  const result=await catalog();
+  return command==='/calculeaza'? quoteAnswer(result.items,arg,result.fallback):command==='/buget'?budgetAnswer(result.items,arg,result.fallback):searchAnswer(result.items,arg,result.fallback);
+ }
+ if(command==='/prag'){
+  const schedule=await setting('orderSchedule');
+  const [target,stats]=await Promise.all([roundGoal(schedule.roundId),setting('publicStats').catch(()=>({}))]);
+  return progressAnswer(target,stats,schedule);
+ }
  if (command==='/id') return 'ID-ul conversației tale: '+id;
  if (command==='/start'||command==='/help'||command==='/meniu'||command==='/admin') return isAdmin
- ? '🔐 Bunătăți Manager\nAlege o secțiune din meniu. /detalii CMD-XXXXXX arată produsele unei comenzi din runda activă.'
- : 'Bunătăți cu Valera 🥜\nVezi produsele și prețurile din Catalog, data următoarei runde la Program sau verifică o comandă cu codul ei.\nCaută un produs: /cauta caju. Pentru soldul propriu: 💳 De achitat. Pentru anunțuri: 🔔 Activează notificările.';
+ ? '🔐 Bunătăți Manager\nAlege o secțiune sau întreabă direct: „Cine nu a achitat?”, „Lista pentru furnizor”, „Rest de încasat”. /detalii CMD-XXXXXX arată produsele unei comenzi din runda activă.\n🧮 Asistent pentru mai multe exemple.'
+ : 'Bunătăți cu Valera 🥜\nVezi produsele și prețurile din Catalog, data următoarei runde la Program sau verifică o comandă cu codul ei.\nScrie „Cât costă 500 g caju?” sau „Ce pot lua de 200 lei?”. 🧮 Asistent pentru exemple. Pentru soldul propriu: 💳 De achitat. Pentru anunțuri: 🔔 Activează notificările.';
  if (command==='/comanda'||command==='/catalog'||command==='/cauta') {
   if (command==='/cauta' && !arg) return 'Scrie produsul după comandă. Exemplu: /cauta caju';
   const result = await catalog();
@@ -47,8 +61,10 @@ async function render(command:string, arg:string, raw:string, isAdmin:boolean, i
   const doc=await setting('orderSchedule');
   const dates=(Array.isArray(doc.dates)?doc.dates:[]).filter(x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)).sort().slice(0,14);
   const time=typeof doc.cutoffTime==='string'&&/^\d\d:\d\d$/.test(doc.cutoffTime)?doc.cutoffTime:'';
-  const closed=doc.closed===true || (Boolean(dates.length&&time) && chișinăuNow()>=dates[0]+'T'+time);
-  return ['📅 Program comenzi',clean(doc.roundLabel),dates.length?'Date: '+dates.map(d=>d.split('-').reverse().join('.')).join(', '):'Data următoare nu este anunțată.',time?'Termen în prima zi: '+time+' (Chișinău)':'',closed?'Runda este închisă.':(dates.length?'Runda este deschisă.':''),clean(doc.message,380)].filter(Boolean).join('\n');
+  const deadline=dates.length&&time?dates[0]+'T'+time:'';
+  const now=chișinăuNow();
+  const closed=doc.closed===true || (!!deadline && now>=deadline);
+  return ['📅 Program comenzi',clean(doc.roundLabel),dates.length?'Date: '+dates.map(d=>d.split('-').reverse().join('.')).join(', '):'Data următoare nu este anunțată.',time?'Termen în prima zi: '+time+' (Chișinău)':'',closed?'Runda este închisă.':(dates.length?'Runda este deschisă.':''),(!closed&&deadline?countdown(now,deadline):''),clean(doc.message,380)].filter(Boolean).join('\n');
  }
  if (command==='/status'||/^CMD-/i.test(raw)) {
   const input=(command==='/status'?arg:raw).trim();
@@ -69,6 +85,25 @@ async function render(command:string, arg:string, raw:string, isAdmin:boolean, i
   if (!isReaderConfigured(env)) return '🔐 Secțiunea privată încă nu are acces de citire la comenzi. /sumar afișează ultima statistică publicată.';
   const { label, orders, limited } = await privateOrders(env);
   const round = ' · '+label;
+  if(command==='/datorii'||command==='/furnizor'){
+   if(limited)return 'Runda este prea mare pentru un calcul complet în Telegram.';
+   const valid=orders.filter(o=>!['Anulată','Respinsă'].includes(o.status));
+   if(command==='/datorii'){
+    const due=valid.filter(o=>o.total>o.received);
+    const total=due.reduce((sum,o)=>sum+o.total-o.received,0);
+    return paginate(due.map(o=>'• '+o.name+' · '+o.code+' · '+lei(o.total-o.received)),page,'💰 Resturi estimate'+round+'\nTotal: '+lei(total)+' · '+due.length+' comenzi','/datorii');
+   }
+   const grouped=new Map<string,{name:string;amount:number;unit:QuantityUnit}>();
+   for(const o of valid)for(const v of o.items){
+    if(!v||typeof v!=='object')continue;
+    const item=v as Record<string,unknown>,amount=asNumber(item.grams),name=clean(item.productName,110),unit=(item.quantityUnit||'g') as QuantityUnit;
+    if(!name||!Number.isSafeInteger(amount)||amount<=0||!['g','ml','buc','pachet','borcan','cofraj'].includes(unit))continue;
+    const k=String(item.productId||name)+'|'+unit,old=grouped.get(k);
+    grouped.set(k,{name,unit,amount:(old?.amount||0)+amount});
+   }
+   const rows=[...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,'ro'));
+   return paginate(rows.map(o=>'• '+o.name+' · '+quantityLabel({quantityUnit:o.unit} as Parameters<typeof quantityLabel>[0],o.amount)),page,'📋 Centralizare estimativă furnizor'+round+'\n'+rows.length+' poziții · verifică înainte de a transmite','/furnizor');
+  }
   if (command==='/detalii') {
    const match=arg.match(codePattern);
    if (!match) return 'Exemplu: /detalii CMD-A1B2C3';
@@ -97,8 +132,10 @@ export async function onRequestPost({request,env}:{request:Request;env:Env}) {
  if (msg?.chat?.type!=='private'||typeof id!=='number'||!Number.isSafeInteger(id)||id<=0||msg.from?.id!==id) return json({ok:true});
  const raw=typeof msg.text==='string'?msg.text.trim().slice(0,260):'';
  const [first='',...args]=raw.split(/\s+/);
- const command=(Object.prototype.hasOwnProperty.call(aliases,raw)?aliases[raw]:first.split('@')[0]).toLowerCase();
  const isAdmin=String(id)===env.TELEGRAM_ADMIN_CHAT_ID;
+ const explicit=Object.prototype.hasOwnProperty.call(aliases,raw)?aliases[raw]:first.startsWith('/')?first.split('@')[0].toLowerCase():'';
+ const intent=explicit?{command:explicit,arg:args.join(' ')}:raw?naturalIntent(raw,isAdmin):{command:'',arg:''};
+ const {command,arg}=intent;
  let text='', sensitive=isAdmin;
  let keyboard:unknown[][]=isAdmin?managerMenu:userMenu;
  let contactPrompt=false;
@@ -122,7 +159,7 @@ export async function onRequestPost({request,env}:{request:Request;env:Env}) {
   }else if(command==='/stopnotificari'){
    await unsubscribe(env,id);text='🔕 Notificările au fost oprite și asocierea numărului a fost eliminată.';
   }else if(raw==='Înapoi la meniu')text='Alege o secțiune.';
-  else text=await render(command,args.join(' '),raw,isAdmin,id,env);
+  else {text=await render(command,arg,raw,isAdmin,id,env);if(!text&&raw)text='Nu am recunoscut comanda. Apasă 🧮 Asistent pentru exemple.';}
  }catch{text='Nu am putut încărca informația acum. Încearcă din nou peste puțin.';}
  if (!text) return json({ok:true});
  try{

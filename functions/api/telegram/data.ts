@@ -1,4 +1,5 @@
 import { FIRESTORE, FIREBASE_API_KEY, type Env } from './_shared';
+import {validTargetGrams} from '../../../src/lib/collectiveKg';
 import { CATALOG_UPDATED_AT, products as fallback, priceLabel, quantityLabel, type Product } from '../../../src/lib/products';
 import { netOrderBani, receivedOrderBani, grossOrderBani, orderDiscountBani, supplierSignature, normalizedOrderPhone, type GroupableItem } from '../../../src/lib/orderRounds';
 
@@ -35,6 +36,14 @@ const key = encodeURIComponent(FIREBASE_API_KEY);
 export async function setting(name: 'orderSchedule' | 'publicStatuses' | 'publicStats') {
  const body = await request(FIRESTORE + '/settings/' + name + '?key=' + key) as Document;
  return row(body.fields);
+}
+export async function roundGoal(roundId: unknown) {
+ if (typeof roundId !== 'string' || !/^\d{4}-\d{2}-r\d{1,5}$/.test(roundId)) return null;
+ try {
+  const body=await request(FIRESTORE+'/settings/collectiveKgGoal-'+encodeURIComponent(roundId)+'?key='+key) as Document;
+  const goal=row(body.fields);
+  return goal.roundId===roundId && validTargetGrams(goal.targetGrams) ? goal.targetGrams : null;
+ }catch{return null;}
 }
 export async function catalog() {
  const remote = new Map<string, Row>();
