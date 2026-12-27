@@ -54,6 +54,8 @@ const LAST_ORDER_KEY = 'bunatati_last_order_v2';
 const ORDER_HISTORY_KEY = 'bunatati_order_history_v1';
 
 const LOCAL_PRODUCT_IMAGES = new Set([
+  // Fotografii de prezentare pentru lista completă a furnizorului.
+  'curmale-siwi','jackfruit-uscat','slaisuri-cocos','mix-nuci-fructe-seminte','mix-fructe-uscate','caise-ciocolata','smochine-ciocolata','inimioare-ciocolata-colorate',
   // Fotografii noi pregătite pentru Bunătăți — colecția noiembrie 2026.
   'alune-padure','miez-macadamia','caise-uscate-portocalii','caise-uscate-brune',
   'stafide-deschise','curmale-mazafati','smochine-uscate','mix-caju-rachitele',
@@ -640,7 +642,7 @@ export default function OrderApp() {
 
         <section id="catalog-selectie" className="atelier-catalog">
           <div className="atelier-section-head">
-            <div><p className="atelier-tag">Alege ce îți place</p><h2>Colecția Bunătăți</h2></div>
+            <div><p className="atelier-tag">Alege ce îți place</p><h2>Colecția Bunătăți</h2><p className="atelier-status-date">Imagini de prezentare; aspectul produselor poate varia.</p></div>
             <label className="atelier-search"><Search size={18}/><Input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Caută un produs" aria-label="Caută un produs"/></label>
           </div>
           <div className="atelier-filters" aria-label="Categorii">
