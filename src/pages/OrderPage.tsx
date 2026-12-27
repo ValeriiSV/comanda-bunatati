@@ -17,10 +17,15 @@ import {
   RotateCcw,
   Search,
   ShoppingBag,
+  Sparkles,
+  Gauge,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SimpleQrCode from '@/components/SimpleQrCode';
 import SmartBasketCard from '@/components/SmartBasketCard';
+import LiveRoundPanel from '@/components/LiveRoundPanel';
+import BudgetBasketPanel from '@/components/BudgetBasketPanel';
+import { applyBudgetBasket, buildBudgetBasket, type BudgetPreference } from '@/lib/budgetBasket';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { categories, linePrice, priceLabel, quantityLabel, type Category, type Product } from '@/lib/products';
@@ -32,6 +37,7 @@ import { useRoundKgGoal } from '@/hooks/useRoundKgGoal';
 import { submitPublicOrder } from '@/lib/orderApi';
 import { downloadOrderReminder, orderDeadline, REMINDER_KEY, reminderId } from '@/lib/orderReminders';
 import './premium-catalog.css';
+import './atelier-experience.css';
 
 type Cart = Record<string, number>;
 type LastOrder = {
@@ -454,12 +460,13 @@ function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }
 }
 
 export default function OrderApp() {
-  const { products: firestoreProducts, loading, error } = useProducts();
-  const { schedule } = useOrderSchedule();
+  const { products: firestoreProducts, loading, usingFallback, error } = useProducts();
+  const { schedule, loading: scheduleLoading } = useOrderSchedule();
   useDeadlineNotifications(schedule);
   const { stats } = usePublicOrderMeta();
   const targetGrams = useRoundKgGoal(schedule.roundId);
   const products = useMemo(() => firestoreProducts.filter((product) => product.active !== false), [firestoreProducts]);
+  const [experience, setExperience] = useState<'catalog'|'round'|'budget'>('catalog');
   const [activeCategory, setActiveCategory] = useState<Category>('Toate');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Cart>({});
@@ -498,13 +505,31 @@ export default function OrderApp() {
       .forEach((card) => observer.observe(card));
 
     return () => observer.disconnect();
-  }, [filtered]);
+  }, [filtered,experience]);
 
   const freshProducts = useMemo(() => products.filter((product) => isNewProduct(product)), [products]);
   const itemCount = Object.values(cart).filter(Boolean).length;
   const total = products.reduce((sum, product) => sum + linePrice(product, cart[product.id] || 0), 0);
   const round = currentRoundLabel(schedule, stats.roundLabel);
   const countdown = useCountdown(schedule.dates[0], schedule.cutoffTime);
+  // Current publisher uses a unique roundLabel; newer metadata can use a roundId.
+  // Never present the previous round's totals or a fabricated 0 kg.
+  const matchesRound = stats.roundId ? Boolean(schedule.roundId && stats.roundId===schedule.roundId)
+    : Boolean(schedule.roundLabel && stats.roundLabel===schedule.roundLabel);
+  const verifiedTotalGrams = matchesRound && stats.totalGramsKnown ? stats.totalGrams : undefined;
+  const goExperience = (next:'catalog'|'round'|'budget', scroll=true) => {
+    setExperience(next);
+    if (scroll) window.setTimeout(()=>document.getElementById('atelier-workspace')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}),40);
+  };
+  const goCatalog = () => {
+    setExperience('catalog');
+    window.setTimeout(scrollCatalog,40);
+  };
+  const addBudget = (budgetBani:number, preference:BudgetPreference) => {
+    if (!buildBudgetBasket(products,cart,budgetBani,preference).lines.length) return;
+    setCart(current=>applyBudgetBasket(products,current,budgetBani,preference));
+    setCartOpen(true);
+  };
 
   const change = (productId: string, delta: number) => {
     const product = products.find((candidate) => candidate.id === productId);
@@ -516,7 +541,7 @@ export default function OrderApp() {
   };
   const chooseFavorites = () => {
     setActiveCategory('Toate'); setFavoritesOnly(v=>!v);
-    window.setTimeout(scrollCatalog, 40);
+    goCatalog();
   };
   const remainingFor = (p: Product) => p.stockLimit && p.stockLimit>0
     ? Math.max(0,Math.floor((p.stockLimit-(cart[p.id]||0))/p.stepGrams)*p.stepGrams)
@@ -564,9 +589,10 @@ export default function OrderApp() {
             <div><strong>Bunătăți cu Valera</strong><small>{round}</small></div>
           </a>
           <nav className="atelier-links" aria-label="Meniu principal">
-            <button type="button" onClick={()=>{chooseCategory('Toate');setSearch('');scrollCatalog();}}>Catalog</button>
+            <button type="button" onClick={()=>{chooseCategory('Toate');setSearch('');goCatalog();}}>Catalog</button>
             <button type="button" onClick={chooseFavorites}>Preferate</button>
-            <button type="button" onClick={()=>document.getElementById('atelier-round')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>Runda curentă</button>
+            <button type="button" onClick={()=>goExperience('round')}>Runda Live</button>
+            <button type="button" onClick={()=>goExperience('budget')}>Coș inteligent</button>
           </nav>
           <div className="atelier-nav-actions">
             <a href="https://t.me/svbinace_bot" target="_blank" rel="noreferrer" aria-label="Deschide botul Telegram" className="atelier-icon-link"><MessageCircle/><span>Telegram</span></a>
@@ -583,14 +609,30 @@ export default function OrderApp() {
             <p className="atelier-tag">{round}</p>
             <h1>Gusturi bune.<span>Împreună.</span></h1>
             <p className="atelier-intro">Descoperă colecția de nuci, fructe uscate și bunătăți. Alege cantitatea, iar noi comandăm împreună.</p>
-            <button type="button" className="atelier-cta" onClick={()=>{chooseCategory('Toate');setSearch('');scrollCatalog();}}>Descoperă colecția <Plus className="size-4"/></button>
+            <button type="button" className="atelier-cta" onClick={()=>{chooseCategory('Toate');setSearch('');goCatalog();}}>Descoperă colecția <Plus className="size-4"/></button>
           </div>
-          <PremiumProductStage products={products} onChoose={(p)=>{chooseCategory(p.category);setSearch('');window.setTimeout(()=>document.getElementById('product-'+p.id)?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}),80);}}/>
+          <PremiumProductStage products={products} onChoose={(p)=>{setExperience('catalog');chooseCategory(p.category);setSearch('');window.setTimeout(()=>document.getElementById('product-'+p.id)?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}),80);}}/>
         </section>
 
-        <div id="atelier-round" className="atelier-status-strip">
+        <nav id="atelier-workspace" className="atelier-experience-nav" aria-label="Alege experiența Bunătăți">
+          <button type="button" aria-pressed={experience==='catalog'} onClick={()=>goExperience('catalog')}><ShoppingBag size={21}/><span>Catalog<small>Alege produsele</small></span></button>
+          <button type="button" aria-pressed={experience==='round'} onClick={()=>goExperience('round')}><Gauge size={22}/><span>Runda Live<small>Prag și termen</small></span></button>
+          <button type="button" aria-pressed={experience==='budget'} onClick={()=>goExperience('budget')}><Sparkles size={21}/><span>Coș inteligent<small>După buget</small></span></button>
+        </nav>
+        {experience==='round'&&<div className="atelier-experience-enter">
+          <LiveRoundPanel schedule={schedule} roundLabel={round} countdown={countdown} loading={scheduleLoading}
+            targetGrams={targetGrams} totalGrams={verifiedTotalGrams} updatedAt={matchesRound?stats.updatedAt:undefined}
+            reminder={!schedule.closed&&schedule.dates.length>0?<ReminderButton schedule={schedule}/>:undefined}
+            onCatalog={goCatalog}/>
+        </div>}
+        {experience==='budget'&&<div className="atelier-experience-enter">
+          <BudgetBasketPanel products={products} cart={cart} loading={loading} usingFallback={usingFallback}
+            imageFor={productImage} fallbackImage={PHOTO_UNAVAILABLE} onAdd={addBudget}/>
+        </div>}
+        {experience==='catalog'&&<>
+        <div className="atelier-status-strip">
           <ScheduleNotice schedule={schedule}/>
-          {targetGrams && schedule.roundLabel && stats.roundLabel===schedule.roundLabel && <AtelierGoal totalGrams={Math.max(0,stats.totalGrams)} targetGrams={targetGrams}/>}
+          {targetGrams && verifiedTotalGrams!==undefined && <AtelierGoal totalGrams={verifiedTotalGrams} targetGrams={targetGrams}/>}
         </div>
         <SmartBasketCard history={orderHistory} products={products} onApply={setCart}/>
         {lastOrder && <div className="glass glass-shine rounded-2xl mb-5 p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.1em] text-[#7f6a4b]">Comanda ta anterioară</p><strong className="mt-1 block text-lg">{lastOrder.orderCode}</strong><p className="mt-1 text-xs text-[#74837b]">{money(lastOrder.totalLei)} lei</p></div><Button onClick={restoreLastOrder} variant="outline" className="glass-chip rounded-xl"><RotateCcw/> Comandă din nou</Button></div></div>}
@@ -640,6 +682,7 @@ export default function OrderApp() {
           </div>
           {!filtered.length&&<div className="atelier-empty">Nu am găsit produse după filtrul ales.</div>}
         </section>
+        </>}
       </div>
       {itemCount>0&&<div className="atelier-cart-dock">
         <div><strong key={total} className="cart-feedback">{money(total)} lei</strong><small>{itemCount} {itemCount===1?'produs selectat':'produse selectate'}</small></div>

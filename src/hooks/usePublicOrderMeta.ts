@@ -15,7 +15,9 @@ export type PublicOrderStats = {
   totalBani: number;
   paidCount: number;
   roundLabel: string;
+  roundId?: string;
   totalGrams: number;
+  totalGramsKnown?: boolean;
   lastOrderAt?: string;
   topProductName?: string;
   topProductAmount?: number;
@@ -73,12 +75,17 @@ export function usePublicOrderMeta() {
         if (!active) return;
 
         const fields = statsDoc?.fields || {};
+        const gramsValue=fields.totalGrams?.integerValue ?? fields.totalGrams?.doubleValue;
+        const parsedGrams=Number(gramsValue);
+        const totalGramsKnown=gramsValue!==undefined && Number.isSafeInteger(parsedGrams) && parsedGrams>=0;
         setStats({
           orderCount: numberValue(fields.orderCount),
           totalBani: numberValue(fields.totalBani),
           paidCount: numberValue(fields.paidCount),
           roundLabel: stringValue(fields.roundLabel),
-          totalGrams: numberValue(fields.totalGrams),
+          roundId: stringValue(fields.roundId),
+          totalGrams: totalGramsKnown ? parsedGrams : 0,
+          totalGramsKnown,
           lastOrderAt: fields.lastOrderAt?.timestampValue,
           topProductName: stringValue(fields.topProductName),
           topProductAmount: numberValue(fields.topProductAmount),
