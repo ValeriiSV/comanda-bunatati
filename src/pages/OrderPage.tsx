@@ -25,6 +25,7 @@ import SimpleQrCode from '@/components/SimpleQrCode';
 import SmartBasketCard from '@/components/SmartBasketCard';
 import LiveRoundPanel from '@/components/LiveRoundPanel';
 import BudgetBasketPanel from '@/components/BudgetBasketPanel';
+import HolidaySeasonBanner, { useHolidaySeason } from '@/components/HolidaySeason';
 import { applyBudgetBasket, buildBudgetBasket, type BudgetPreference } from '@/lib/budgetBasket';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -38,6 +39,7 @@ import { submitPublicOrder } from '@/lib/orderApi';
 import { downloadOrderReminder, orderDeadline, REMINDER_KEY, reminderId } from '@/lib/orderReminders';
 import './premium-catalog.css';
 import './atelier-experience.css';
+import './holiday-season.css';
 
 type Cart = Record<string, number>;
 type LastOrder = {
@@ -462,6 +464,7 @@ function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }
 }
 
 export default function OrderApp() {
+  const holiday=useHolidaySeason();
   const { products: firestoreProducts, loading, usingFallback, error } = useProducts();
   const { schedule, loading: scheduleLoading } = useOrderSchedule();
   useDeadlineNotifications(schedule);
@@ -583,7 +586,7 @@ export default function OrderApp() {
 
   return (
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-    <main className="liquid-page responsive-catalog premium-catalog atelier-page">
+    <main className={'liquid-page responsive-catalog premium-catalog atelier-page'+(holiday?' atelier-holiday':'')}>
       <header className="atelier-topbar">
         <div className="atelier-wrap atelier-nav">
           <a href="#" className="atelier-brand" aria-label="Bunătăți cu Valera">
@@ -605,6 +608,7 @@ export default function OrderApp() {
       </header>
 
       <div className="atelier-wrap atelier-main">
+        {holiday&&<HolidaySeasonBanner season={holiday}/>}
         <section className="atelier-hero">
           <div className="hero-copy atelier-hero-copy">
             <div className="atelier-hero-meta"><span className={schedule.closed?'atelier-is-closed':''}>{schedule.closed?'Comandă închisă':'Comandă deschisă'}</span><span><Clock className="size-3.5"/> {countdown}</span></div>
