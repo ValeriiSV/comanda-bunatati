@@ -23,9 +23,9 @@ service cloud.firestore {
 
     match /settings/{settingId} {
       // Collection listing must not bypass the private payment documents.
-      allow get: if settingId in ['orderSchedule', 'publicStats', 'publicStatuses']
+      allow get: if settingId in ['orderSchedule', 'publicStats']
         || settingId.matches('collectiveKgGoal-[0-9]{4}-[0-9]{2}-r[0-9]{1,5}')
-        || isAdmin() || (isTelegramReader() && settingId in ['miaCollector', 'miaPayment']);
+        || isAdmin() || (isTelegramReader() && settingId in ['miaCollector', 'miaPayment', 'publicStatuses']);
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }

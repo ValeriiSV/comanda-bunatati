@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Circle, PackageCheck, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SimpleQrCode from '@/components/SimpleQrCode';
 import { Input } from '@/components/ui/input';
-import { usePublicOrderMeta } from '@/hooks/usePublicOrderMeta';
 
 const stages = ['Trimisă', 'Confirmată', 'Comandată furnizorului', 'Gata de ridicare', 'Predată'];
 const LAST_ORDER_KEY = 'bunatati_last_order_v2';
@@ -31,12 +30,26 @@ export default function OrderStatusPage() {
   const initial = normalizeCode(params.get('code') || '');
   const [input, setInput] = useState(initial);
   const [code, setCode] = useState(initial);
-  const { statuses, loading } = usePublicOrderMeta();
-
-  const status = useMemo(() => {
-    if (!code) return '';
-    return statuses[code] || readLocalStatus(code);
-  }, [code, statuses]);
+  const [remote, setRemote] = useState<{code:string;status:string}>({code:'',status:''});
+  const [loading, setLoading] = useState(false);
+  useEffect(()=>{
+    if(!/^CMD-[A-Z0-9]{6,32}$/.test(code)){setLoading(false);return;}
+    let active=true;
+    const load=async()=>{
+      if(active)setLoading(true);
+      try{
+        const response=await fetch('/api/orders/status?code='+encodeURIComponent(code),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+        if(!response.ok)throw Error('Status indisponibil');
+        const data=await response.json();
+        if(active)setRemote({code,status:typeof data.status==='string'?data.status:''});
+      }catch{/* Local receipt remains visible when offline. */}
+      finally{if(active)setLoading(false);}
+    };
+    void load();
+    const timer=window.setInterval(load,60000);
+    return ()=>{active=false;window.clearInterval(timer);};
+  },[code]);
+  const status=(remote.code===code ? remote.status : '') || readLocalStatus(code);
 
   const currentIndex = status ? Math.max(0, stages.indexOf(status)) : -1;
 

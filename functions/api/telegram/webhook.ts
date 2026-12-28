@@ -1,6 +1,6 @@
 import { configured, json, telegram, type Env } from './_shared';
 import { personalPayment, verifyContact, subscribe, unsubscribe } from './colleagues';
-import { catalog, clean, isReaderConfigured, lei, normalize, privateOrders, productLine, setting, roundGoal } from './data';
+import { catalog, clean, isReaderConfigured, lei, normalize, privateOrders, productLine, setting, roundGoal, statusForCode } from './data';
 
 import {naturalIntent, searchAnswer, quoteAnswer, budgetAnswer, countdown, progressAnswer} from './smart';
 import {quantityLabel, type QuantityUnit} from '../../../src/lib/products';
@@ -71,9 +71,7 @@ async function render(command:string, arg:string, raw:string, isAdmin:boolean, i
   const match=input.match(codePattern);
   if (!match) return 'Trimite codul primit la trimiterea comenzii. Exemplu: /status CMD-A1B2C3';
   const code='CMD-'+match[1].toUpperCase();
-  const doc=await setting('publicStatuses');
-  const map=doc.statuses && typeof doc.statuses==='object'?doc.statuses as Record<string,unknown>:{};
-  const status=clean(map[code]??map[code.toLowerCase()],55);
+  const status=await statusForCode(env,code);
   return status&&stages.has(status)?'📦 '+code+'\nStare: '+status:'Nu am găsit o stare publicată pentru codul acesta. Verifică dacă l-ai copiat exact sau încearcă după actualizarea rundei.';
  }
  if (command==='/sumar') {

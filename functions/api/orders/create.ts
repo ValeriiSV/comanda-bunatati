@@ -67,17 +67,17 @@ function fireValue(v:unknown):unknown{
  throw new Error('Invalid field');
 }
 
-const configured=(env:Env)=>Boolean(env.TELEGRAM_DB&&isReaderConfigured(env)&&/^[A-Za-z0-9_-]{32,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET||''));
+export const configured=(env:Env)=>Boolean(env.TELEGRAM_DB&&isReaderConfigured(env)&&/^[A-Za-z0-9_-]{32,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET||''));
 async function hmac(secret:string,value:string){
  const e=new TextEncoder(),key=await crypto.subtle.importKey('raw',e.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,e.encode('orders-v1:'+value))),x=>x.toString(16).padStart(2,'0')).join('');
 }
-async function init(env:Env){
+export async function init(env:Env){
  const db=env.TELEGRAM_DB!;
  await db.prepare('CREATE TABLE IF NOT EXISTS public_order_rate_v1 (key TEXT PRIMARY KEY, bucket INTEGER NOT NULL, hits INTEGER NOT NULL)').run();
  await db.prepare('CREATE TABLE IF NOT EXISTS public_order_attempt_v1 (key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, code TEXT NOT NULL, total INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)').run();
 }
-async function rate(env:Env,scope:string,identity:string,limit:number,bucket:number){
+export async function rate(env:Env,scope:string,identity:string,limit:number,bucket:number){
  const key=await hmac(env.TELEGRAM_WEBHOOK_SECRET!,'rate:'+scope+':'+identity+':'+bucket);
  const db=env.TELEGRAM_DB!;
  const hit=await db.prepare('INSERT INTO public_order_rate_v1 (key,bucket,hits) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind(key,bucket).first<{hits:number}>();

@@ -59,7 +59,6 @@ export function usePublicOrderMeta() {
     roundLabel: '',
     totalGrams: 0,
   });
-  const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [productTotals, setProductTotals] = useState<Record<string, PublicProductTotal>>({});
   const [loading, setLoading] = useState(true);
 
@@ -68,10 +67,7 @@ export function usePublicOrderMeta() {
 
     const load = async () => {
       try {
-        const [statsDoc, statusesDoc] = await Promise.all([
-          fetchDocument('publicStats'),
-          fetchDocument('publicStatuses'),
-        ]);
+        const statsDoc = await fetchDocument('publicStats');
         if (!active) return;
 
         const fields = statsDoc?.fields || {};
@@ -92,13 +88,6 @@ export function usePublicOrderMeta() {
           topProductUnit: stringValue(fields.topProductUnit),
           updatedAt: fields.updatedAt?.timestampValue,
         });
-
-        const statusMap = statusesDoc?.fields?.statuses?.mapValue?.fields || {};
-        setStatuses(Object.fromEntries(
-          Object.entries(statusMap)
-            .map(([code, value]) => [code.toUpperCase(), stringValue(value)])
-            .filter(([, status]) => Boolean(status)),
-        ));
 
         const totalsMap = fields.productTotals?.mapValue?.fields || {};
         setProductTotals(Object.fromEntries(Object.entries(totalsMap).map(([id, value]) => {
@@ -131,5 +120,5 @@ export function usePublicOrderMeta() {
     };
   }, []);
 
-  return { stats, statuses, productTotals, loading };
+  return { stats, productTotals, loading };
 }

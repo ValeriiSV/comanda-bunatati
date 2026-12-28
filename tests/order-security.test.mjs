@@ -71,3 +71,22 @@ test('ambiguous network retry reuses server code without creating a second recor
   assert.equal((await f.post()).status,200);assert.equal(f.writes.length,2);
  }finally{f.dispose();}
 });
+test('status endpoint requests only the exact code field and rejects malformed codes',async()=>{
+ const {onRequestGet}=await import('../functions/api/orders/status.ts');
+ const f=fixture();const mock=globalThis.fetch;
+ let requests=[];
+ globalThis.fetch=async(url,init)=>{
+  const u=String(url);if(u.includes('/settings/publicStatuses?')){
+   const mask=new URL(u).searchParams.getAll('mask.fieldPaths');requests.push(mask);
+   assert.deepEqual(mask,['statuses.`CMD-ABC123`','statuses.`cmd-abc123`']);
+   assert.equal(init.headers.Authorization,'Bearer test-token');
+   return Response.json({fields:{statuses:{mapValue:{fields:{'CMD-ABC123':{stringValue:'Predată'}}}}}});
+  }
+  return mock(url,init);
+ };
+ try{
+  const call=code=>onRequestGet({env:f.env,request:new Request('https://comanda-bunatati.pages.dev/api/orders/status?code='+encodeURIComponent(code),{headers:{'CF-Connecting-IP':'192.0.2.1'}})});
+  assert.equal((await call('CMD-abc;DROP')).status,400);assert.equal(requests.length,0);
+  const out=await call('CMD-ABC123');assert.equal(out.status,200);assert.deepEqual(await out.json(),{status:'Predată'});assert.equal(requests.length,1);
+ }finally{f.dispose();}
+});

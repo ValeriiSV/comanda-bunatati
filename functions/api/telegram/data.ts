@@ -95,6 +95,20 @@ export async function readerToken(env:Env){
  if(!login.idToken||login.localId!==env.TELEGRAM_FIREBASE_READER_UID)throw Error('Cont indisponibil');
  return login.idToken;
 }
+// Read only the requested public status field, never download the code list.
+export async function statusForCode(env:Env,code:string) {
+ if(!/^CMD-[A-Z0-9]{6,32}$/.test(code)||!isReaderConfigured(env))throw Error('Status indisponibil');
+ const token=await readerToken(env);
+ const query=new URLSearchParams({key:FIREBASE_API_KEY});
+ for(const value of [code,code.toLowerCase()])query.append('mask.fieldPaths','statuses.`'+value+'`');
+ const r=await fetch(FIRESTORE+'/settings/publicStatuses?'+query,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(4000)});
+ if(r.status===404)return '';
+ if(!r.ok)throw Error('Status indisponibil');
+ const data=row((await r.json() as Document).fields);
+ const map=data.statuses as Record<string,unknown>|undefined;
+ const value=map?.[code]??map?.[code.toLowerCase()];
+ return typeof value==='string'&&['Trimisă','Confirmată','Comandată furnizorului','Gata de ridicare','Predată','Anulată','Respinsă'].includes(value)?value:'';
+}
 export async function privateOrders(env: Env) {
  const [schedule,token]=await Promise.all([setting('orderSchedule'),readerToken(env)]);
  if(typeof schedule.roundId!=='string'||!schedule.roundId)throw Error('Rundă indisponibilă');
