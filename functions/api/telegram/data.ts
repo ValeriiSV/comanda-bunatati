@@ -76,7 +76,9 @@ export async function catalog() {
  const ids = new Set(fallback.map(p => p.id));
  for (const [id, item] of remote) if (!ids.has(id) && typeof item.createdAt === 'string' && Date.parse(item.createdAt) > CATALOG_UPDATED_AT && item.name)
   items.push({ ...item, id } as ManagedProduct);
- return { items:items.filter(p => p.active !== false && Number.isFinite(p.priceLei) && p.priceLei >= 0 && p.baseGrams > 0 && p.stepGrams > 0).sort((a,b)=>(a.sortOrder ?? 9999)-(b.sortOrder ?? 9999)), fallback:false };
+ // The public React catalog normalizes built-in per-kg quantities to 500 g.
+ const normalized = items.map(p => ids.has(p.id) && (!p.quantityUnit || p.quantityUnit==='g') && p.baseGrams===1000 && !p.priceUnitLabel ? {...p,stepGrams:500}:p);
+ return { items:normalized.filter(p => p.active !== false && Number.isFinite(p.priceLei) && p.priceLei >= 0 && p.baseGrams > 0 && p.stepGrams > 0).sort((a,b)=>(a.sortOrder ?? 9999)-(b.sortOrder ?? 9999)), fallback:false };
 }
 export function productLine(p: Product) {
  const unit = ['g','ml','buc','pachet','borcan','cofraj'].includes(p.quantityUnit || 'g') ? p.quantityUnit : undefined;
@@ -84,7 +86,7 @@ export function productLine(p: Product) {
  return '• ' + clean(p.name, 140) + ' · ' + priceLabel(product) + ' · pas ' + quantityLabel(product, p.stepGrams);
 }
 export const isReaderConfigured = (env: Env) => Boolean(env.TELEGRAM_FIREBASE_READER_EMAIL && env.TELEGRAM_FIREBASE_READER_PASSWORD && env.TELEGRAM_FIREBASE_READER_UID);
-async function readerToken(env:Env){
+export async function readerToken(env:Env){
  if(!isReaderConfigured(env))throw Error('Cont de citire neconfigurat');
  const login=await request('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+key,{
    method:'POST',headers:{'Content-Type':'application/json'},

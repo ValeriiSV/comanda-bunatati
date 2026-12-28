@@ -15,6 +15,11 @@ function escapeHtml(value: unknown) {
     .replaceAll('"', '&quot;');
 }
 
+function spreadsheetText(value: unknown) {
+  const raw = String(value ?? '');
+  return escapeHtml(/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(raw) ? "'" + raw : raw);
+}
+
 function exportUnit(unit = 'g') {
   return unit === 'g' ? 'gr' : unit;
 }
@@ -57,9 +62,9 @@ export default function SellerExcelExport({ selectedMonth, selectedRoundId }: { 
       const netBani = customerGroups.reduce((sum, group) => sum + group.totalBani, 0);
       const tableRows = rows.map((row) => `
         <tr>
-          <td>${escapeHtml(row.name)}</td>
+          <td style="mso-number-format:'\\@'">${spreadsheetText(row.name)}</td>
           <td x:num="${row.grams}" style="mso-number-format:'0.###'">${row.grams}</td>
-          <td>${escapeHtml(exportUnit(row.unit))}</td>
+          <td style="mso-number-format:'\\@'">${spreadsheetText(exportUnit(row.unit))}</td>
           <td x:num="${(row.sumBani / 100).toFixed(2)}" style="mso-number-format:'0.00'">${(row.sumBani / 100).toFixed(2)}</td>
         </tr>`).join('');
 

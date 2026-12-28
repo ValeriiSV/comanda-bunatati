@@ -257,6 +257,8 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
       setAuthorized(true);
       await loadAll();
     } catch (e) {
+      clearAdminSession();
+      try { await signOut(auth); } catch {}
       setError(`Google: ${friendly((e as Error).message)}`);
       setAuthorized(false);
     } finally {

@@ -16,7 +16,7 @@ const aliases: Record<string,string> = {
 };
 const adminOnly = new Set(['/admin','/comenzi','/plati','/ridicare','/finante','/sumar','/detalii','/datorii','/furnizor']);
 const asNumber = (v:unknown) => typeof v==='number' && Number.isFinite(v) ? v : 0;
-const codePattern = /^(?:CMD-)?([A-Z0-9]{6,14})$/i;
+const codePattern = /^(?:CMD-)?([A-Z0-9]{6,32})$/i;
 const stages = new Set(['Trimisă','Confirmată','Comandată furnizorului','Gata de ridicare','Predată','Anulată','Respinsă']);
 function paginate(lines: string[], page: number, title: string, command: string, perPage = 12, search = '') {
  if (!lines.length) return title+'\nNiciun rezultat.';

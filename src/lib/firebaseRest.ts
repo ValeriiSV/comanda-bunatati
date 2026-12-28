@@ -4,6 +4,7 @@ const PROJECT_ID = 'comanda-bunatati';
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 const AUTH_BASE = `https://identitytoolkit.googleapis.com/v1/accounts`;
 const TOKEN_KEY = 'bunatati_admin_session_v3';
+const ADMIN_EMAIL = 'valerkasvetlicenco@icloud.com';
 
 type Session = {
   idToken: string;
@@ -31,6 +32,7 @@ function saveSession(session: Session) {
 }
 
 export function saveExternalAdminSession(input: { idToken: string; uid: string; email: string }) {
+  if(input.email.toLowerCase()!==ADMIN_EMAIL)throw new Error('Contul nu are acces la Manager.');
   const session: Session = {
     idToken: input.idToken,
     refreshToken: '',
@@ -81,12 +83,14 @@ async function jsonOrThrow(response: Response) {
 }
 
 export async function adminLogin(email: string, password: string): Promise<Session> {
+  if(email.trim().toLowerCase()!==ADMIN_EMAIL)throw new Error('Contul nu are acces la Manager.');
   const response = await fetchWithTimeout(`${AUTH_BASE}:signInWithPassword?key=${API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: email.trim(), password, returnSecureToken: true }),
   });
   const data = await jsonOrThrow(response);
+  if(typeof data.email!=='string'||data.email.toLowerCase()!==ADMIN_EMAIL)throw new Error('Contul nu are acces la Manager.');
   const session: Session = {
     idToken: data.idToken,
     refreshToken: data.refreshToken,
@@ -122,6 +126,7 @@ async function refreshSession(session: Session): Promise<Session> {
 export async function getAdminSession(): Promise<Session | null> {
   let session = readSession();
   if (!session) return null;
+  if(session.email?.toLowerCase()!==ADMIN_EMAIL){clearAdminSession();return null;}
   try {
     if (Date.now() >= session.expiresAt) session = await refreshSession(session);
     return session;

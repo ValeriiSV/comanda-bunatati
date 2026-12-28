@@ -7,7 +7,7 @@ const fold=(s:string)=>normalize(s).replace(/[^a-z0-9,.\s-]/g,' ').replace(/\s+/
 export function naturalIntent(raw:string,admin:boolean):Intent {
  const q=fold(raw);
  const found=(command:string,arg='')=>({command,arg});
- const code=raw.match(/\bCMD-[A-Z0-9]{6,14}\b/i);
+ const code=raw.match(/\bCMD-[A-Z0-9]{6,32}\b/i);
  if(code)return found(admin&&/detalii|produse/.test(q)?'/detalii':'/status',code[0]);
  if(admin){
   if(/\b(cine nu a achitat|cine mai are de platit|datorii|restante|neachitate)\b/.test(q))return found('/datorii');

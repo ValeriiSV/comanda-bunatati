@@ -327,6 +327,7 @@ function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }
   const [name, setName] = useState(lastOrder?.name || '');
   const [phone, setPhone] = useState(lastOrder?.phone || '');
   const [sending, setSending] = useState(false);
+  const pendingRequest = useRef<{key:string;id:string}|null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState('');
   const lines = products.filter((product) => cart[product.id] > 0);
@@ -344,7 +345,6 @@ function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }
     setSubmitError('');
     setSuccess(null);
 
-    const orderCode = `CMD-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const snapshot = { ...cart };
     try {
       const currentSchedule = await fetchCurrentOrderSchedule();
@@ -352,24 +352,20 @@ function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }
         setSubmitError('Runda s-a închis sau s-a schimbat. Reîncarcă pagina și verifică programul.');
         return;
       }
-      await submitPublicOrder({
-        orderCode,
-        customerName: name.trim(),
-        phone: phone.trim(),
-        totalBani: Math.round(total * 100),
-        scheduledOrderDates: currentSchedule.dates,
-        roundId: currentSchedule.roundId,
-        roundLabel: currentSchedule.roundLabel || '',
-        roundSequence: currentSchedule.roundSequence || 1,
-        items: lines.map((product) => ({
-          productId: product.id,
-          productName: product.name,
-          category: product.category,
-          grams: cart[product.id],
-          quantityUnit: product.quantityUnit || 'g',
-          lineTotalBani: Math.round(linePrice(product, cart[product.id]) * 100),
-        })),
+      const selection = lines.map(product=>({productId:product.id,grams:cart[product.id]})).sort((a,b)=>a.productId.localeCompare(b.productId));
+      const expectedTotalBani=Math.round(total*100);
+      const key=JSON.stringify([name.trim(),phone.trim(),currentSchedule.roundId,expectedTotalBani,selection]);
+      if(pendingRequest.current?.key!==key) pendingRequest.current={key,id:crypto.randomUUID()};
+      const result=await submitPublicOrder({
+        requestId:pendingRequest.current.id,
+        customerName:name.trim(),
+        phone:phone.trim(),
+        expectedTotalBani,
+        roundId:currentSchedule.roundId,
+        items:selection,
       });
+      const orderCode=result.orderCode;
+      pendingRequest.current=null;
       const saved: LastOrder = {
         orderCode,
         name: name.trim(),
@@ -383,9 +379,8 @@ function CartPanel({ cart, setCart, products, schedule, lastOrder, onSubmitted }
       setCart({});
       setSuccess(orderCode);
     } catch (error) {
-      console.error('Order submit failed:', error);
       const message = error instanceof Error ? error.message : String(error);
-      setSubmitError(`Comanda nu a fost trimisă. ${message.includes('403') ? 'Firebase a refuzat accesul. Verifică regulile groupOrders.' : 'Verifică internetul și încearcă din nou.'}`);
+      setSubmitError(`Comanda nu a putut fi confirmată. ${message || 'Verifică internetul și reîncearcă.'}`);
     } finally {
       setSending(false);
     }
