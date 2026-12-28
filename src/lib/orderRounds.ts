@@ -168,3 +168,12 @@ export function previewGroupDiscount<T extends GroupableOrder>(group: ReturnType
   const totalBani = group.grossBani - discountBani;
   return {locked, max, valid, discountBani, totalBani, remainingBani:totalBani-group.paidBani};
 }
+
+// A closed ordering window is not a payment authorization. Bind the release
+// to the exact confirmed products, identities and discounts, not later receipts.
+export const isPaymentOrder = (order: Pick<GroupableOrder,'status'>) => !['Anulată','Respinsă'].includes(order.status || '');
+export async function paymentReleaseDigest(roundId: string, orders: GroupableOrder[]) {
+  const rows = orders.filter(isPaymentOrder).map(o=>[o.id,normalizedOrderPhone(o.phone),grossOrderBani(o),orderDiscountBani(o),supplierSignature(o)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([roundId,rows])));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}

@@ -90,3 +90,58 @@ test('admin supplier totals and arrears, verified contact sees only own data',as
   assert.match(out.at(-1).text,/CMD-AAAAAA/);assert.match(out.at(-1).text,/150 lei/);assert.doesNotMatch(out.at(-1).text,/CMD-BBBBBB|Test B|CMD-CCCCCC/);assert.equal(out.at(-1).protect_content,true);
  }finally{globalThis.fetch=old;}
 });
+
+test('closed round does not release payment until final discounts are confirmed; notifications are private and deduplicated',async()=>{
+ const {paymentReleaseDigest,supplierSignature}=await import('../src/lib/orderRounds.ts');
+ const {personalPayment,noticePlan,phoneHash,sendNoticeBatch}=await import('../functions/api/telegram/colleagues.ts');
+ const round='2026-12-r1';
+ const rows=[
+  {id:'a',roundId:round,orderCode:'CMD-111111',customerName:'Client A',phone:'+37369123456',totalBani:20000,discountBani:2000,receivedBani:1000,status:'Comandată furnizorului',items:[{productId:'caju',grams:500,quantityUnit:'g',lineTotalBani:20000}]},
+  {id:'b',roundId:round,orderCode:'CMD-222222',customerName:'Client B',phone:'+37369999999',totalBani:50000,discountBani:3000,status:'Comandată furnizorului',items:[{productId:'migdale',grams:1000,quantityUnit:'g',lineTotalBani:50000}]},
+  {id:'c',roundId:round,orderCode:'CMD-333333',customerName:'Client C',phone:'+37369111111',totalBani:6000,status:'Comandată furnizorului',items:[{productId:'prune',grams:500,quantityUnit:'g',lineTotalBani:6000}]}
+ ].map(o=>({...o,supplierConfirmedKey:supplierSignature(o)}));
+ const encode=v=>Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:v&&typeof v==='object'?{mapValue:{fields:fields(v)}}:typeof v==='number'?{integerValue:String(v)}:typeof v==='boolean'?{booleanValue:v}:{stringValue:v};
+ const fields=obj=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,encode(v)]));
+ let collector={paymentLink:'https://mia-qr.bnm.md/example',name:'Test'};
+ const env={TELEGRAM_BOT_TOKEN:'fake',TELEGRAM_WEBHOOK_SECRET:secret,TELEGRAM_FIREBASE_READER_EMAIL:'mock',TELEGRAM_FIREBASE_READER_PASSWORD:'mock',TELEGRAM_FIREBASE_READER_UID:'mock-reader'};
+ const subscribers=[{chat_id:'10',phone_hash:await phoneHash(env,rows[0].phone),verified_at:Date.now(),opted_in:1},{chat_id:'20',phone_hash:await phoneHash(env,rows[1].phone),verified_at:Date.now(),opted_in:1},{chat_id:'30',phone_hash:await phoneHash(env,'+37369222222'),verified_at:Date.now(),opted_in:1}];
+ const deliveries=new Map();
+ env.TELEGRAM_DB={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},async all(){
+  if(sql.includes('FROM subscribers'))return {results:subscribers};
+  if(sql.includes('FROM deliveries'))return {results:[...deliveries.entries()].filter(([k])=>k.startsWith(this.args[0]+':')).map(([k,state])=>({chat_id:k.split(':')[1],state}))};
+  throw Error('unexpected query '+sql);
+ },async run(){
+  if(sql.includes('INSERT OR IGNORE')){const [campaign,id,,chatId,hash]=this.args;if(chatId!==id||!subscribers.some(s=>s.chat_id===id&&s.phone_hash===hash)||deliveries.has(campaign+':'+id))return {meta:{changes:0}};deliveries.set(campaign+':'+id,'pending');}
+  if(sql.includes("SET state='sent'"))deliveries.set(this.args[0]+':'+this.args[1],'sent');
+  return {meta:{changes:1}};
+ }}}};
+ const old=globalThis.fetch, sent=[];
+ globalThis.fetch=async(url,init)=>{
+  const u=String(url);
+  if(u.includes('api.telegram.org')){sent.push(JSON.parse(init.body));return Response.json({ok:true,result:{}});}
+  if(u.includes('/settings/orderSchedule'))return Response.json({fields:fields({roundId:round,roundLabel:'Decembrie',closed:true})});
+  if(u.includes('/settings/miaCollector'))return Response.json({fields:fields(collector)});
+  if(u.includes('identitytoolkit'))return Response.json({localId:'mock-reader',idToken:'mock-token'});
+  if(u.includes(':runQuery'))return Response.json(rows.map(v=>({document:{name:'projects/test/databases/(default)/documents/groupOrders/'+v.id,fields:fields(v)}})));
+  throw Error('unexpected request');
+ };
+ try {
+  assert.match(await personalPayment(env,rows[0].phone),/Nu achita încă/);
+  assert.doesNotMatch(await personalPayment(env,rows[0].phone),/mia-qr/);
+  await assert.rejects(noticePlan(env,'payment'),/Confirmă sumele finale/);
+  collector={...collector,paymentReleaseRoundId:round,paymentReleaseHash:await paymentReleaseDigest(round,rows)};
+  assert.match(await personalPayment(env,rows[0].phone),/Rest de achitat: 170 lei/);
+  const plan=await noticePlan(env,'payment');
+  assert.equal(plan.unmatched,1);assert.deepEqual(plan.ids,['10','20']);
+  assert.match(plan.messages['10'],/Rest de achitat: 170 lei/);
+  assert.doesNotMatch(plan.messages['10'],/470 lei|Client B/);
+  assert.match(plan.messages['20'],/Rest de achitat: 470 lei/);
+  assert.equal((await sendNoticeBatch(env,plan)).sent,2);
+  assert.equal((await sendNoticeBatch(env,plan)).sent,2);assert.equal(sent.length,2);
+  assert.equal(sent[0].protect_content,true);
+  rows[0].discountBani=3000;
+  assert.match(await personalPayment(env,rows[0].phone),/Nu achita încă/);
+  await assert.rejects(noticePlan(env,'payment'),/Confirmă sumele finale/);
+  assert.equal(sent.length,2);
+ }finally{globalThis.fetch=old;}
+});

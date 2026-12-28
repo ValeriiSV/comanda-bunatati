@@ -8,13 +8,13 @@ export async function onRequestPost({request,env}:{request:Request;env:Env}){
  const adminConfigured=/^\d+$/.test(env.TELEGRAM_ADMIN_CHAT_ID||'');
  try{
  if(body.action==='notice-preview'||body.action==='notice-send'){
-   if(body.kind!=='open'&&body.kind!=='arrived')return json({error:'Tip de notificare necunoscut.'},400);
+   if(body.kind!=='open'&&body.kind!=='arrived'&&body.kind!=='payment')return json({error:'Tip de notificare necunoscut.'},400);
    const plan=await noticePlan(env,body.kind);
    if(body.action==='notice-preview'){
      const {states,...progress}=await noticeProgress(env,plan);
      return json({text:plan.text,fingerprint:plan.fingerprint,...progress});
    }
-   if(typeof body.fingerprint!=='string'||body.fingerprint!==plan.fingerprint)return json({error:'Runda, termenul sau destinatarii s-au modificat. Generează din nou previzualizarea.'},409);
+   if(typeof body.fingerprint!=='string'||body.fingerprint!==plan.fingerprint)return json({error:'Runda, sumele sau destinatarii s-au modificat. Generează din nou previzualizarea.'},409);
    return json(await sendNoticeBatch(env,plan));
  }
  if(body.action==='connect'){

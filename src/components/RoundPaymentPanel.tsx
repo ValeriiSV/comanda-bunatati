@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCopy, RefreshCw, Share2, WalletCards } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SimpleQrCode from '@/components/SimpleQrCode';
+import TelegramNotices from '@/components/TelegramNotices';
+import {Link} from 'react-router-dom';
 import { getDocument, listCollection, updateDocument, updateOrdersWithHistory } from '@/lib/firebaseRest';
-import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, receivedOrderBani, allocateReceipt, supplierSignature, previewGroupDiscount, type GroupableOrder } from '@/lib/orderRounds';
+import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, receivedOrderBani, allocateReceipt, supplierSignature, previewGroupDiscount, paymentReleaseDigest, isPaymentOrder, type GroupableOrder } from '@/lib/orderRounds';
 
-type Snapshot = { activeRoundId: string; activeRoundClosed: boolean; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: (GroupableOrder & {supplierConfirmedKey?:string})[]; paymentLink: string; recipient: string };
+type Snapshot = { activeRoundId: string; activeRoundClosed: boolean; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: (GroupableOrder & {supplierConfirmedKey?:string})[]; paymentLink: string; recipient: string; paymentPath:string; releaseHash:string; released:boolean };
 const money = (bani: number) => new Intl.NumberFormat('ro-MD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bani / 100);
 function validMiaLink(value: unknown) {
   if (typeof value !== 'string') return '';
@@ -24,10 +26,13 @@ async function readSnapshot(selectedRoundId?: string): Promise<Snapshot> {
   const rounds = new Map<string,string>([[schedule.roundId,String(schedule.roundLabel || schedule.roundId)]]);
   rows.forEach(o=>{const round=effectiveRound(o);if(!rounds.has(round.roundId))rounds.set(round.roundId,round.roundLabel);});
   const roundId = selectedRoundId && rounds.has(selectedRoundId) ? selectedRoundId : schedule.roundId;
+  const orders=rows.filter(o=>effectiveRound(o).roundId===roundId&&isPaymentOrder(o));
+  const releaseHash=await paymentReleaseDigest(roundId,orders);
+  const released=schedule.closed===true&&roundId===schedule.roundId&&orders.length>0&&orders.every(o=>o.supplierConfirmedKey===supplierSignature(o))&&payment?.paymentReleaseRoundId===roundId&&payment?.paymentReleaseHash===releaseHash;
   return {
     activeRoundId:schedule.roundId, activeRoundClosed:schedule.closed === true, rounds:[...rounds].map(([id,label])=>({id,label})),
     roundId, label: rounds.get(roundId) || roundId, closed: roundId!==schedule.roundId || schedule.closed === true,
-    orders: rows.filter(o => effectiveRound(o).roundId === roundId),
+    orders,releaseHash,released,paymentPath:collector?'settings/miaCollector':'settings/miaPayment',
     paymentLink: validMiaLink(payment?.paymentLink), recipient: String(payment?.name || payment?.recipientName || ''),
   };
 }
@@ -129,15 +134,13 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
       if (!fresh.orders.length) throw new Error('Nu există comenzi în această rundă.');
       if(fresh.orders.some(o=>o.supplierConfirmedKey!==supplierSignature(o)))throw new Error('Verifică și confirmă toate produsele în secțiunea Furnizor înainte de achitare.');
       if (signature(fresh) !== signature(snapshot)) { setSnapshot(fresh); throw new Error('Comenzile sau plățile s-au modificat. Verifică lista actualizată înainte de confirmare.'); }
-      if (!window.confirm('Confirmi că vânzătorul a acceptat produsele și cantitățile, iar sumele sunt finale? Runda va fi închisă și se va pregăti mesajul Viber.')) return;
-      if (!fresh.closed) {
-        await updateDocument('settings/orderSchedule', { closed: true, updatedAt: new Date() });
-        const closed = await readSnapshot();
-        setSnapshot(closed);
-        if (closed.roundId !== fresh.roundId || !closed.closed || signature(closed) !== signature(fresh)) throw new Error('Lista s-a schimbat la închiderea rundei. Verifică și confirmă din nou.');
-        fresh = closed;
-      }
-      setSnapshot(fresh);setPrepared(true);setNotice('Lista de achitare este pregătită. Verifică mesajul înainte de distribuire.');
+      if (!fresh.closed) throw new Error('Închide mai întâi perioada în Program. Acest pas oprește doar comenzile noi.');
+      if (!window.confirm('Confirmi că produsele și reducerile individuale sunt finale? Colegii vor putea vedea suma lor în bot. Mesajele se trimit numai după ce apeși separat Trimite sumele.')) return;
+      await updateDocument(fresh.paymentPath,{paymentReleaseRoundId:fresh.roundId,paymentReleaseHash:fresh.releaseHash});
+      const published=await readSnapshot();
+      setSnapshot(published);
+      if(!published.released||signature(published)!==signature(fresh))throw new Error('Lista s-a schimbat înainte de confirmare. Verifică și confirmă din nou.');
+      setPrepared(true);setNotice('Sumele finale au fost confirmate. Poți trimite mesaje individuale în Telegram.');
       try { await onClosed?.(); } catch { /* Lista proprie este deja actualizată. */ }
     } catch(e) {setError(e instanceof Error ? e.message : String(e));}
     finally {setBusy(false);}
@@ -166,12 +169,13 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
   return <section className="space-y-4">
     {snapshot && <label className="block rounded-2xl border bg-white p-3 text-xs font-semibold">Runda<select className="mt-1 h-11 w-full rounded-xl border bg-white px-3 text-sm" disabled={busy} value={snapshot.roundId} onChange={e=>{if(Object.keys(drafts).length&&!window.confirm('Schimbi runda fără a salva reducerile?'))return;void load(e.target.value);}}>{snapshot.rounds.map(r=><option key={r.id} value={r.id}>{r.label}{r.id===snapshot.activeRoundId?(snapshot.activeRoundClosed?' · Închisă':' · Activă'):' · Istoric'}</option>)}</select></label>}
     <div className="rounded-[28px] bg-gradient-to-br from-[#173d2c] to-[#315b32] p-5 text-white">
-      <div className="flex items-center justify-between gap-3"><WalletCards className="size-7"/><span className="rounded-full bg-white/15 px-3 py-1 text-xs">{snapshot ? snapshot.closed ? 'Rundă închisă' : 'În așteptarea confirmării' : 'Se încarcă'}</span></div>
+      <div className="flex items-center justify-between gap-3"><WalletCards className="size-7"/><span className="rounded-full bg-white/15 px-3 py-1 text-xs">{snapshot ? snapshot.closed ? snapshot.released?'Sume confirmate':'Comenzi închise · sume neconfirmate' : 'Comenzi deschise' : 'Se încarcă'}</span></div>
       <p className="mt-4 text-sm text-white/75">{snapshot?.label || 'Runda curentă'} · Rest de încasat</p>
       <strong className="block text-3xl tabular-nums">{money(previewTotal-paid)} lei</strong>
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4"><div><p className="text-xs text-white/70">Total inițial</p><strong>{money(total+discountTotal)} lei</strong></div><div><p className="text-xs text-white/70">Reduceri</p><strong>{money(previewDiscount)} lei</strong></div><div><p className="text-xs text-white/70">Total final</p><strong>{money(previewTotal)} lei</strong></div><div><p className="text-xs text-white/70">Achitat</p><strong>{money(paid)} lei</strong></div></div>
       {pendingCount>0&&<p role="status" className="mt-3 rounded-xl bg-white/15 p-2 text-xs">Previzualizare · {pendingCount} modificări nesalvate. Totalul salvat: {money(total)} lei. {!validDrafts&&'Verifică valorile reducerilor.'}</p>}
     </div>
+    {snapshot&&snapshot.roundId===snapshot.activeRoundId&&<div className="space-y-2 rounded-2xl border bg-white p-3 text-sm"><p className="font-semibold">Fluxul rundei</p><p>{snapshot.closed?'✅':'○'} 1. Comenzi noi oprite <Link className="underline" to="/admin/program">Program</Link></p><p>{snapshot.orders.length>0&&snapshot.orders.every(o=>o.supplierConfirmedKey===supplierSignature(o))?'✅':'○'} 2. Cantități confirmate cu furnizorul <Link className="underline" to="/admin/furnizor">Furnizor</Link></p><p>{snapshot.released&&!pendingCount?'✅':'○'} 3. Reduceri individuale și sume finale</p><p>4. Trimite sumele individuale în Telegram (doar la comanda ta)</p></div>}
     {error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-2xl bg-[#e8f3df] p-3 text-sm">{notice}</p>}
     <div className="rounded-[24px] border bg-white p-4">
@@ -195,10 +199,11 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
         </div>;
       })}</div>
       {!groups.length && <p className="py-4 text-sm text-[#74837b]">Nu există comenzi în runda curentă.</p>}
-      <Button className="mt-4 h-auto min-h-12 w-full whitespace-normal bg-[#173d2c] py-3" disabled={busy || !snapshot || !groups.length || !snapshot.paymentLink || snapshot.roundId!==snapshot.activeRoundId || Object.keys(drafts).length>0} onClick={()=>void prepare()}><CheckCircle2/> {snapshot?.closed ? 'Confirmă lista pentru achitare' : 'Confirmă cu vânzătorul și închide runda'}</Button>
+      <Button className="mt-4 h-auto min-h-12 w-full whitespace-normal bg-[#173d2c] py-3" disabled={busy || !snapshot || !snapshot.closed || !groups.length || !snapshot.paymentLink || snapshot.roundId!==snapshot.activeRoundId || Object.keys(drafts).length>0} onClick={()=>void prepare()}><CheckCircle2/> {snapshot?.released?'Reconfirmă sumele finale':'Confirmă sumele finale pentru achitare'}</Button>
       {snapshot && snapshot.roundId!==snapshot.activeRoundId && <p className="mt-3 text-xs text-[#74837b]">Rundă istorică: poți gestiona achitările, dar nu genera un nou anunț pentru runda activă.</p>}
       {snapshot && !snapshot.paymentLink && <p className="mt-3 text-xs text-[#a15328]">Pentru distribuire, configurează mai jos linkul MIA oficial. Nu folosim un link implicit.</p>}
     </div>
+    {snapshot?.released&&snapshot.roundId===snapshot.activeRoundId&&!pendingCount&&<TelegramNotices key={snapshot.releaseHash} paymentOnly/>}
     {prepared && snapshot && <div className="space-y-4 rounded-[24px] border bg-white p-4">
       <h2 className="font-serif text-xl font-semibold">Mesaj pentru grupul Viber</h2>
       {message ? <><textarea aria-label="Mesaj de achitare" readOnly value={message} className="min-h-64 w-full rounded-2xl border bg-[#f7faf4] p-3 text-sm leading-6"/><div className="flex flex-wrap gap-2"><Button onClick={()=>void share()} className="bg-[#173d2c]"><Share2/> Distribuie în Viber</Button><Button variant="outline" onClick={()=>void copy()}><ClipboardCopy/> Copiază mesajul</Button></div><p className="text-xs text-[#74837b]">Alege grupul Viber din meniul iOS. Verifică lista din nou dacă ai modificat comenzi după confirmare.</p>

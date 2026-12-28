@@ -1,7 +1,7 @@
 import { FIRESTORE, FIREBASE_API_KEY, type Env } from './_shared';
 import {validTargetGrams} from '../../../src/lib/collectiveKg';
 import { CATALOG_UPDATED_AT, products as fallback, priceLabel, quantityLabel, type Product } from '../../../src/lib/products';
-import { netOrderBani, receivedOrderBani, grossOrderBani, orderDiscountBani, supplierSignature, normalizedOrderPhone, type GroupableItem } from '../../../src/lib/orderRounds';
+import { netOrderBani, receivedOrderBani, grossOrderBani, orderDiscountBani, supplierSignature, normalizedOrderPhone, paymentReleaseDigest, type GroupableItem } from '../../../src/lib/orderRounds';
 
 type Value = { stringValue?: string; integerValue?: string; doubleValue?: number; booleanValue?: boolean; timestampValue?: string; arrayValue?: {values?: Value[]}; mapValue?: {fields?: Fields} };
 type Fields = Record<string, Value>;
@@ -115,7 +115,7 @@ export async function privateOrders(env: Env) {
  const readCollector=async()=>{
    for(const name of ['miaCollector','miaPayment']){
      const params=new URLSearchParams({key:FIREBASE_API_KEY});
-     for(const field of ['paymentLink','name','recipientName'])params.append('mask.fieldPaths',field);
+     for(const field of ['paymentLink','name','recipientName','paymentReleaseRoundId','paymentReleaseHash'])params.append('mask.fieldPaths',field);
      const r=await fetch(FIRESTORE+'/settings/'+name+'?'+params,{cache:'no-store',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(4000)});
      if(r.status===404)continue;
      if(!r.ok)throw Error('Setări MIA indisponibile');
@@ -132,12 +132,14 @@ export async function privateOrders(env: Env) {
    limit:501,
   }}),
  }) as {document?:Document}[];
- const orders = response.filter(x=>x.document).map(x => row(x.document?.fields)).filter(x=>!x.archivedAt)
+ const rows: (Row & {id:string})[] = response.filter(x=>x.document).map(x => ({...row(x.document?.fields),id:x.document?.name?.split('/').pop()||String(row(x.document?.fields).orderCode||'')})).filter(x=>!x.archivedAt);
+ const orders = rows
  .map(x => {
    const order = {id:clean(x.orderCode,32),totalBani:typeof x.totalBani==='number'?x.totalBani:0,
      discountBani:typeof x.discountBani==='number'?x.discountBani:0,receivedBani:typeof x.receivedBani==='number'?x.receivedBani:undefined,paid:x.paid===true};
    const total = netOrderBani(order), received = receivedOrderBani(order);
    return {gross:grossOrderBani(order),discount:orderDiscountBani(order),phone:normalizedOrderPhone(typeof x.phone==='string'?x.phone:''),supplierConfirmed:typeof x.supplierConfirmedKey==='string'&&x.supplierConfirmedKey===supplierSignature({...order,items:Array.isArray(x.items)?x.items as GroupableItem[]:[]}),code:order.id,name:clean(x.customerName,74)||'Colegul',status:clean(x.status,45)||'Trimisă', total, received, items:Array.isArray(x.items)?x.items:[]};
  }).sort((a,b)=>a.name.localeCompare(b.name,'ro')||a.code.localeCompare(b.code));
- return {readCollector,roundId:schedule.roundId,closed:schedule.closed===true,schedule,label:clean(schedule.roundLabel)||clean(schedule.roundId), orders, limited:response.filter(x=>x.document).length>500};
+ const releaseHash=await paymentReleaseDigest(schedule.roundId,rows.map(x=>({...x,id:x.id,phone:typeof x.phone==='string'?x.phone:'',status:typeof x.status==='string'?x.status:'',totalBani:Number(x.totalBani)||0,discountBani:Number(x.discountBani)||0,items:Array.isArray(x.items)?x.items as GroupableItem[]:[]})));
+ return {readCollector,releaseHash,roundId:schedule.roundId,closed:schedule.closed===true,schedule,label:clean(schedule.roundLabel)||clean(schedule.roundId), orders, limited:response.filter(x=>x.document).length>500};
 }
