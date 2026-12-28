@@ -157,3 +157,14 @@ export function groupRoundOrders<T extends GroupableOrder>(orders: T[]) {
       status: groupStage(entries), paid: entries.every(o => receivedOrderBani(o)>=netOrderBani(o)) };
   });
 }
+
+// Valid drafts preview exact cents without changing stored orders or receipts.
+export function previewGroupDiscount<T extends GroupableOrder>(group: ReturnType<typeof groupRoundOrders<T>>[number], draft?: string) {
+  const locked = group.entries.filter(o => o.paid || receivedOrderBani(o)>0).reduce((sum,o)=>sum+orderDiscountBani(o),0);
+  const max = locked + group.entries.filter(o=>!o.paid && receivedOrderBani(o)===0).reduce((sum,o)=>sum+grossOrderBani(o),0);
+  const parsed = draft === undefined ? group.discountBani : parseDiscountLei(draft);
+  const valid = parsed !== null && parsed >= locked && parsed <= max;
+  const discountBani = valid ? parsed! : group.discountBani;
+  const totalBani = group.grossBani - discountBani;
+  return {locked, max, valid, discountBani, totalBani, remainingBani:totalBani-group.paidBani};
+}

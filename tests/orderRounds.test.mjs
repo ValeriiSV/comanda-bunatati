@@ -64,3 +64,18 @@ test('partial receipts preserve legacy amounts and reconcile exact cents', async
  assert.equal(receivedOrderBani(first),15000);
  assert.throws(()=>allocateReceipt(rows,999999));
 });
+
+test('draft discounts immediately preview exact cents while preserving recorded receipts', async()=>{
+ const {previewGroupDiscount}=await import('../src/lib/orderRounds.ts');
+ const group=groupRoundOrders([{id:'a',phone:'069123456',roundId:'2026-12-r1',totalBani:44000},{id:'b',phone:'069123456',roundId:'2026-12-r1',totalBani:10000,discountBani:1000,receivedBani:3000}])[0];
+ const preview=previewGroupDiscount(group,'30,50');
+ assert.equal(preview.valid,true);
+ assert.equal(preview.discountBani,3050);
+ assert.equal(preview.totalBani,50950);
+ assert.equal(preview.remainingBani,47950);
+ assert.equal(group.discountBani,1000);
+ assert.equal(group.paidBani,3000);
+ assert.equal(previewGroupDiscount(group,'2').valid,false);
+ assert.equal(previewGroupDiscount(group,'1000').totalBani,group.totalBani);
+ assert.equal(previewGroupDiscount(group,undefined).totalBani,group.totalBani);
+});

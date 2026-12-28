@@ -3,7 +3,7 @@ import { CheckCircle2, ClipboardCopy, RefreshCw, Share2, WalletCards } from 'luc
 import { Button } from '@/components/ui/button';
 import SimpleQrCode from '@/components/SimpleQrCode';
 import { getDocument, listCollection, updateDocument, updateOrdersWithHistory } from '@/lib/firebaseRest';
-import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, grossOrderBani, receivedOrderBani, allocateReceipt, supplierSignature, type GroupableOrder } from '@/lib/orderRounds';
+import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, receivedOrderBani, allocateReceipt, supplierSignature, previewGroupDiscount, type GroupableOrder } from '@/lib/orderRounds';
 
 type Snapshot = { activeRoundId: string; activeRoundClosed: boolean; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: (GroupableOrder & {supplierConfirmedKey?:string})[]; paymentLink: string; recipient: string };
 const money = (bani: number) => new Intl.NumberFormat('ro-MD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bani / 100);
@@ -54,6 +54,11 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
   const total = groups.reduce((sum,g) => sum+g.totalBani,0);
   const paid = groups.reduce((sum,g) => sum+g.paidBani,0);
   const remaining = total-paid;
+  const previews = groups.map(g=>previewGroupDiscount(g,drafts[g.key]));
+  const pendingCount = Object.keys(drafts).length;
+  const previewDiscount = previews.reduce((sum,g)=>sum+g.discountBani,0);
+  const previewTotal = previews.reduce((sum,g)=>sum+g.totalBani,0);
+  const validDrafts = pendingCount>0 && Object.keys(drafts).every(key=>groups.some(g=>g.key===key&&!g.paid&&previewGroupDiscount(g,drafts[key]).valid));
   const payable = groups.filter(g => g.totalBani > g.paidBani);
   const message = snapshot && prepared && snapshot.closed && snapshot.paymentLink && payable.length ? [
     '🥜 Bunătăți împreună cu Valera', snapshot.label, '',
@@ -65,23 +70,29 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
   ].join('\n') : '';
 
   const signature = (s: Snapshot) => JSON.stringify(s.orders.map(o => [o.id,o.customerName,o.phone,o.totalBani,o.discountBani || 0,o.paid,o.receivedBani??null,o.supplierConfirmedKey??null,o.items]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
-  const saveDiscount = async (key: string) => {
-    if (!snapshot || busy) return;
-    const value = parseDiscountLei(drafts[key] || '0');
-    if (value === null) { setError('Introdu o reducere validă în lei, cu maximum 2 zecimale.'); return; }
+  const saveDiscount = async (keys: string[]) => {
+    if (!snapshot || busy || !keys.length) return;
     setBusy(true); setError(''); setPrepared(false); setNotice('');
     try {
       const fresh = await readSnapshot(snapshot.roundId);
-      const group = groupRoundOrders(fresh.orders).find(g => g.key === key);
-      if (fresh.roundId !== snapshot.roundId || signature(fresh) !== signature(snapshot) || !group) {
-        setSnapshot(fresh); setDrafts({}); throw new Error('Lista s-a modificat. Verifică și introdu din nou reducerea.');
+      const currentGroups = groupRoundOrders(fresh.orders);
+      if (fresh.roundId !== snapshot.roundId || signature(fresh) !== signature(snapshot)) {
+        setSnapshot(fresh); throw new Error('Lista s-a modificat. Verifică reducerile introduse și salvează din nou.');
       }
-      const updates = allocateGroupDiscount(group.entries,value);
-      const changed = updates.filter(u => orderDiscountBani(group.entries.find(o=>o.id===u.id)!) !== u.discountBani);
+      const changed = keys.flatMap(key=>{
+        const group=currentGroups.find(g=>g.key===key);
+        if (!group || group.paid || drafts[key]===undefined) throw new Error('Reducerea nu poate fi modificată pentru această comandă.');
+        const value=parseDiscountLei(drafts[key]);
+        if (value===null) throw new Error('Introdu o reducere validă în lei, cu maximum 2 zecimale.');
+        return allocateGroupDiscount(group.entries,value).filter(u=>orderDiscountBani(group.entries.find(o=>o.id===u.id)!)!==u.discountBani);
+      });
       if (changed.length) await updateOrdersWithHistory(changed.map(u=>({path:`groupOrders/${u.id}`,data:{discountBani:u.discountBani}})),'Reducere');
-      setSnapshot(await readSnapshot(snapshot.roundId));
-      setDrafts(prev=>{const next={...prev};delete next[key];return next;});
-      setNotice('Reducerea a fost salvată. Suma finală a fost recalculată.');
+      const saved=await readSnapshot(snapshot.roundId);
+      setSnapshot(saved);
+      const savedGroups=groupRoundOrders(saved.orders);
+      if(saved.roundId!==snapshot.roundId || keys.some(key=>savedGroups.find(g=>g.key===key)?.discountBani!==parseDiscountLei(drafts[key]))) throw new Error('Reducerea nu a fost confirmată în baza de date. Verifică lista și încearcă din nou.');
+      setDrafts(prev=>{const next={...prev};keys.forEach(key=>delete next[key]);return next;});
+      setNotice('Reducerile au fost salvate. Totalul final și restul de achitat au fost recalculate.');
       try { await onClosed?.(); } catch {}
     } catch(e) {setError(e instanceof Error ? e.message : String(e));}
     finally {setBusy(false);}
@@ -157,27 +168,27 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
     <div className="rounded-[28px] bg-gradient-to-br from-[#173d2c] to-[#315b32] p-5 text-white">
       <div className="flex items-center justify-between gap-3"><WalletCards className="size-7"/><span className="rounded-full bg-white/15 px-3 py-1 text-xs">{snapshot ? snapshot.closed ? 'Rundă închisă' : 'În așteptarea confirmării' : 'Se încarcă'}</span></div>
       <p className="mt-4 text-sm text-white/75">{snapshot?.label || 'Runda curentă'} · Rest de încasat</p>
-      <strong className="block text-3xl tabular-nums">{money(remaining)} lei</strong>
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4"><div><p className="text-xs text-white/70">Total inițial</p><strong>{money(total+discountTotal)} lei</strong></div><div><p className="text-xs text-white/70">Reduceri</p><strong>{money(discountTotal)} lei</strong></div><div><p className="text-xs text-white/70">Total final</p><strong>{money(total)} lei</strong></div><div><p className="text-xs text-white/70">Achitat</p><strong>{money(paid)} lei</strong></div></div>
+      <strong className="block text-3xl tabular-nums">{money(previewTotal-paid)} lei</strong>
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4"><div><p className="text-xs text-white/70">Total inițial</p><strong>{money(total+discountTotal)} lei</strong></div><div><p className="text-xs text-white/70">Reduceri</p><strong>{money(previewDiscount)} lei</strong></div><div><p className="text-xs text-white/70">Total final</p><strong>{money(previewTotal)} lei</strong></div><div><p className="text-xs text-white/70">Achitat</p><strong>{money(paid)} lei</strong></div></div>
+      {pendingCount>0&&<p role="status" className="mt-3 rounded-xl bg-white/15 p-2 text-xs">Previzualizare · {pendingCount} modificări nesalvate. Totalul salvat: {money(total)} lei. {!validDrafts&&'Verifică valorile reducerilor.'}</p>}
     </div>
     {error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-2xl bg-[#e8f3df] p-3 text-sm">{notice}</p>}
     <div className="rounded-[24px] border bg-white p-4">
-      <div className="flex items-center justify-between gap-2"><h2 className="font-serif text-xl font-semibold">Lista de achitare</h2><Button variant="outline" onClick={()=>void load()} disabled={busy}><RefreshCw/> Actualizează</Button></div>
-      <p className="mt-2 text-xs text-[#74837b]">O singură poziție per telefon și rundă. Plățile deja înregistrate se scad.</p>
+      <div className="flex items-center justify-between gap-2"><h2 className="font-serif text-xl font-semibold">Lista de achitare</h2><Button variant="outline" onClick={()=>{if(!pendingCount||window.confirm('Reîncarci fără a salva reducerile?'))void load();}} disabled={busy}><RefreshCw/> Actualizează</Button></div>
+      <p className="mt-2 text-xs text-[#74837b]">O singură poziție per telefon și rundă. Plățile deja înregistrate se scad. Reducerile se calculează imediat; salvează-le înainte de distribuire.</p>
+      {pendingCount>0&&<Button type="button" className="mt-3 w-full bg-[#173d2c]" disabled={busy||!validDrafts} onClick={()=>void saveDiscount(Object.keys(drafts))}>Salvează toate reducerile ({pendingCount})</Button>}
       <div className="manager-payment-grid mt-4">{groups.map(g=>{
-        const locked=g.entries.filter(o=>o.paid||receivedOrderBani(o)>0).reduce((sum,o)=>sum+orderDiscountBani(o),0);
-        const max=locked+g.entries.filter(o=>!o.paid&&receivedOrderBani(o)===0).reduce((sum,o)=>sum+grossOrderBani(o),0);
         const draft=drafts[g.key];
-        const parsed=draft===undefined?g.discountBani:parseDiscountLei(draft);
-        const valid=parsed!==null&&parsed>=locked&&parsed<=max;
+        const preview=previewGroupDiscount(g,draft);
+        const {locked,max,valid}=preview;
         return <div key={g.key} className="min-w-0 space-y-3 rounded-2xl border bg-[#f7faf4] p-4">
           <div className="flex justify-between gap-2"><strong className="break-words">{g.entries[0].customerName || 'Client'}</strong><span className="text-xs text-[#74837b]">{g.paid ? 'Achitat integral' : g.paidBani ? `Achitat: ${money(g.paidBani)} lei` : 'Neachitat'}</span></div>
-          <div className="grid grid-cols-3 gap-2 text-xs"><div>Total inițial<strong className="block text-sm">{money(g.grossBani)} lei</strong></div><div>Reducere<strong className="block text-sm text-[#315b32]">−{money(g.discountBani)} lei</strong></div><div>Total final<strong className="block text-sm">{money(g.totalBani)} lei</strong></div></div>
-          <div className="manager-pay-actions"><label className="min-w-0 flex-1 text-xs font-semibold">Reducere (lei)<input className="mt-1 h-11 w-full rounded-xl border bg-[#f7faf4] px-3 text-base" inputMode="decimal" value={draft ?? (g.discountBani/100).toFixed(2)} disabled={busy||g.paid} onChange={e=>{setPrepared(false);setDrafts(prev=>({...prev,[g.key]:e.target.value}));}}/></label><Button type="button" variant="outline" disabled={busy||g.paid||draft===undefined||!valid} onClick={()=>void saveDiscount(g.key)}>Salvează</Button>{draft!==undefined&&<Button type="button" variant="ghost" onClick={()=>setDrafts(prev=>{const next={...prev};delete next[g.key];return next;})}>Anulează</Button>}</div>
+          <div className="grid grid-cols-3 gap-2 text-xs"><div>Total inițial<strong className="block text-sm">{money(g.grossBani)} lei</strong></div><div>Reducere<strong className="block text-sm text-[#315b32]">−{money(preview.discountBani)} lei</strong></div><div>Total final<strong className="block text-sm">{money(preview.totalBani)} lei</strong></div></div>
+          <div className="manager-pay-actions"><label className="min-w-0 flex-1 text-xs font-semibold">Reducere (lei)<input className="mt-1 h-11 w-full rounded-xl border bg-[#f7faf4] px-3 text-base" inputMode="decimal" value={draft ?? (g.discountBani/100).toFixed(2)} disabled={busy||g.paid} onChange={e=>{setPrepared(false);setDrafts(prev=>({...prev,[g.key]:e.target.value}));}}/></label><Button type="button" variant="outline" disabled={busy||g.paid||draft===undefined||!valid} onClick={()=>void saveDiscount([g.key])}>Salvează</Button>{draft!==undefined&&<Button type="button" variant="ghost" disabled={busy} onClick={()=>setDrafts(prev=>{const next={...prev};delete next[g.key];return next;})}>Anulează</Button>}</div>
           {!valid&&<p className="text-xs text-red-600">Reducere permisă: {money(locked)} – {money(max)} lei.</p>}
           {g.paid&&<p className="text-xs text-[#74837b]">Reducerea este blocată pentru plata deja înregistrată.</p>}
-          <p className="text-sm font-semibold text-[#173d2c]">Rest de achitat: {money(g.totalBani-g.paidBani)} lei {draft!==undefined&&valid&&parsed!==null&&<span className="ml-2 text-xs font-normal">După salvare: {money(g.grossBani-parsed-g.paidBani)} lei</span>}</p>
+          <p className="text-sm font-semibold text-[#173d2c]">Rest de achitat: {money(preview.remainingBani)} lei {draft!==undefined&&valid&&<span className="ml-2 text-xs font-normal">Nesalvat · salvat: {money(g.totalBani-g.paidBani)} lei</span>}</p>
           {!g.paid&&<div className="manager-pay-actions"><label className="text-xs font-semibold">Transfer primit (lei)<input inputMode="decimal" className="mt-1 h-11 w-full rounded-xl border bg-white px-3" value={receiptDrafts[g.key]||''} onChange={e=>setReceiptDrafts(prev=>({...prev,[g.key]:e.target.value}))}/></label><Button disabled={busy||!snapshot?.closed||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'partial')}>Înregistrează suma</Button></div>}
           {!g.paid&&<Button className="w-full" disabled={busy||!snapshot?.closed||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'full')}><CheckCircle2/> Confirmă integral</Button>}
           {g.paidBani>0&&<Button variant="outline" className="w-full" disabled={busy||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'reset')}>Anulează încasările</Button>}
