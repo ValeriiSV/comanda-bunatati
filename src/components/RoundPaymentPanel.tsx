@@ -5,9 +5,9 @@ import SimpleQrCode from '@/components/SimpleQrCode';
 import TelegramNotices from '@/components/TelegramNotices';
 import {Link} from 'react-router-dom';
 import { getDocument, listCollection, updateDocument, updateOrdersWithHistory } from '@/lib/firebaseRest';
-import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, receivedOrderBani, allocateReceipt, supplierSignature, previewGroupDiscount, paymentReleaseDigest, isPaymentOrder, type GroupableOrder } from '@/lib/orderRounds';
+import { effectiveRound, groupRoundOrders, allocateGroupDiscount, parseDiscountLei, orderDiscountBani, receivedOrderBani, allocateReceipt, supplierSignature, previewGroupDiscount, paymentReleaseDigest, isPaymentOrder, paymentSnapshotSignature, type PaymentSnapshotOrder } from '@/lib/orderRounds';
 
-type Snapshot = { activeRoundId: string; activeRoundClosed: boolean; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: (GroupableOrder & {supplierConfirmedKey?:string})[]; paymentLink: string; recipient: string; paymentPath:string; releaseHash:string; released:boolean };
+type Snapshot = { activeRoundId: string; activeRoundClosed: boolean; rounds: {id:string;label:string}[]; roundId: string; label: string; closed: boolean; orders: PaymentSnapshotOrder[]; paymentLink: string; recipient: string; paymentPath:string; releaseHash:string; released:boolean };
 const money = (bani: number) => new Intl.NumberFormat('ro-MD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bani / 100);
 function validMiaLink(value: unknown) {
   if (typeof value !== 'string') return '';
@@ -18,7 +18,7 @@ function validMiaLink(value: unknown) {
 }
 async function readSnapshot(selectedRoundId?: string): Promise<Snapshot> {
   const [schedule, rows, collector, legacy] = await Promise.all([
-    getDocument('settings/orderSchedule'), listCollection('groupOrders') as Promise<(GroupableOrder & {supplierConfirmedKey?:string})[]>,
+    getDocument('settings/orderSchedule'), listCollection('groupOrders') as Promise<PaymentSnapshotOrder[]>,
     getDocument('settings/miaCollector'), getDocument('settings/miaPayment'),
   ]);
   if (!schedule || typeof schedule.roundId !== 'string' || !schedule.roundId) throw new Error('Runda activă nu este configurată.');
@@ -74,14 +74,14 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
     'Deschideți linkul, verificați beneficiarul și introduceți suma indicată lângă numele vostru. Mulțumesc!',
   ].join('\n') : '';
 
-  const signature = (s: Snapshot) => JSON.stringify(s.orders.map(o => [o.id,o.customerName,o.phone,o.totalBani,o.discountBani || 0,o.paid,o.receivedBani??null,o.supplierConfirmedKey??null,o.items]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+  const signature = (s: Snapshot) => paymentSnapshotSignature(s.orders);
   const saveDiscount = async (keys: string[]) => {
     if (!snapshot || busy || !keys.length) return;
     setBusy(true); setError(''); setPrepared(false); setNotice('');
     try {
       const fresh = await readSnapshot(snapshot.roundId);
       const currentGroups = groupRoundOrders(fresh.orders);
-      if (fresh.roundId !== snapshot.roundId || signature(fresh) !== signature(snapshot)) {
+      if (fresh.roundId !== snapshot.roundId || keys.some(key=>{const before=groups.find(g=>g.key===key),after=currentGroups.find(g=>g.key===key);return !before||!after||paymentSnapshotSignature(before.entries)!==paymentSnapshotSignature(after.entries);})) {
         setSnapshot(fresh); throw new Error('Lista s-a modificat. Verifică reducerile introduse și salvează din nou.');
       }
       const changed = keys.flatMap(key=>{
@@ -91,7 +91,7 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
         if (value===null) throw new Error('Introdu o reducere validă în lei, cu maximum 2 zecimale.');
         return allocateGroupDiscount(group.entries,value).filter(u=>orderDiscountBani(group.entries.find(o=>o.id===u.id)!)!==u.discountBani);
       });
-      if (changed.length) await updateOrdersWithHistory(changed.map(u=>({path:`groupOrders/${u.id}`,data:{discountBani:u.discountBani}})),'Reducere');
+      if (changed.length) await updateOrdersWithHistory(changed.map(u=>({path:`groupOrders/${u.id}`,data:{discountBani:u.discountBani},expectedUpdateTime:fresh.orders.find(o=>o.id===u.id)?._updateTime})),'Reducere');
       const saved=await readSnapshot(snapshot.roundId);
       setSnapshot(saved);
       const savedGroups=groupRoundOrders(saved.orders);
@@ -108,7 +108,8 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
     try {
       const fresh=await readSnapshot(snapshot.roundId);
       const group=groupRoundOrders(fresh.orders).find(g=>g.key===key);
-      if (!group || fresh.roundId!==snapshot.roundId || signature(fresh)!==signature(snapshot)) {
+      const previous=groups.find(g=>g.key===key);
+      if (!group || !previous || fresh.roundId!==snapshot.roundId || paymentSnapshotSignature(group.entries)!==paymentSnapshotSignature(previous.entries)) {
         setSnapshot(fresh);throw new Error('Lista s-a modificat. Verifică din nou înainte de confirmare.');
       }
       if(!fresh.closed) throw new Error('Închide runda înainte de confirmarea încasărilor.');
@@ -117,7 +118,7 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
       const target=mode==='reset'?0:mode==='full'?group.totalBani:group.paidBani+addition;
       const allocations=allocateReceipt(group.entries,target);
       if(!window.confirm(mode==='reset'?'Anulezi toate încasările înregistrate pentru acest client?':`Confirmi încasarea de ${money(target-group.paidBani)} lei?`))return;
-      await updateOrdersWithHistory(allocations.map(a=>({path:`groupOrders/${a.id}`,data:{paid:a.paid,receivedBani:a.receivedBani}})),mode==='reset'?'Anulare încasări':'Încasare');
+      await updateOrdersWithHistory(allocations.map(a=>({path:`groupOrders/${a.id}`,data:{paid:a.paid,receivedBani:a.receivedBani},expectedUpdateTime:fresh.orders.find(o=>o.id===a.id)?._updateTime})),mode==='reset'?'Anulare încasări':'Încasare');
       setSnapshot(await readSnapshot(snapshot.roundId));setReceiptDrafts(prev=>{const next={...prev};delete next[key];return next;});setNotice('Încasările au fost actualizate.');
       try {await onClosed?.();}catch{}
     }catch(e){setError(e instanceof Error?e.message:String(e));}

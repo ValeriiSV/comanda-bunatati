@@ -79,3 +79,17 @@ test('draft discounts immediately preview exact cents while preserving recorded 
  assert.equal(previewGroupDiscount(group,'1000').totalBani,group.totalBani);
  assert.equal(previewGroupDiscount(group,undefined).totalBani,group.totalBani);
 });
+
+test('payment snapshot ignores unordered Firestore maps but detects actual changes',async()=>{
+ const {paymentSnapshotSignature}=await import('../src/lib/orderRounds.ts');
+ const a={id:'a',_updateTime:'2026-12-28T09:00:00Z',totalBani:68000,items:[{productId:'caju',grams:1000,lineTotalBani:26000,quantityUnit:'g'}]};
+ const b={id:'b',totalBani:20000,items:[{productName:'Prune',grams:500}]};
+ const aReloaded={...a,items:[{quantityUnit:'g',lineTotalBani:26000,grams:1000,productId:'caju'}]};
+ const bReloaded={...b,items:[{grams:500,productName:'Prune'}]};
+ assert.notEqual(JSON.stringify(a.items),JSON.stringify(aReloaded.items));
+ assert.equal(paymentSnapshotSignature([a,b]),paymentSnapshotSignature([bReloaded,aReloaded]));
+ assert.notEqual(paymentSnapshotSignature([a]),paymentSnapshotSignature([{...aReloaded,discountBani:2500}]));
+ assert.notEqual(paymentSnapshotSignature([a]),paymentSnapshotSignature([{...aReloaded,_updateTime:'2026-12-28T09:01:00Z'}]));
+ assert.notEqual(paymentSnapshotSignature([a]),paymentSnapshotSignature([{...aReloaded,receivedBani:1000}]));
+ assert.notEqual(paymentSnapshotSignature([a]),paymentSnapshotSignature([{...aReloaded,items:[{...aReloaded.items[0],grams:500}]}]));
+});

@@ -248,13 +248,14 @@ export async function updateDocumentsAtomically(updates: { path: string; data: R
   }, 15000));
 }
 
-export async function updateOrdersWithHistory(updates: {path:string;data:Record<string,unknown>}[], action:string) {
+export async function updateOrdersWithHistory(updates: {path:string;data:Record<string,unknown>;expectedUpdateTime?:string}[], action:string) {
   if(!updates.length)return;
   const snapshots=await Promise.all(updates.map(u=>getDocument(u.path)));
   const now=new Date();
   const writes=updates.map((u,index)=>{
     const prior=snapshots[index];
     if(!prior || !prior._updateTime)throw new Error('Comanda nu mai este disponibilă. Reîncarcă lista.');
+    if(u.expectedUpdateTime&&u.expectedUpdateTime!==prior._updateTime)throw new Error('Comanda a fost modificată între timp. Reîncarcă lista și verifică suma.');
     if(prior.archivedAt && action!=='Restaurare')throw new Error('Comanda este arhivată.');
     const before=Object.fromEntries(Object.keys(u.data).filter(k=>k!=='updatedAt').map(k=>[k,prior[k]??null]));
     const after=Object.fromEntries(Object.entries(u.data).filter(([k])=>k!=='updatedAt'));

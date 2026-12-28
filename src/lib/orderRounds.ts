@@ -177,3 +177,11 @@ export async function paymentReleaseDigest(roundId: string, orders: GroupableOrd
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([roundId,rows])));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
+
+// Firestore map keys have no contractual serialization order. Comparing raw
+// JSON from two GETs can falsely report that an unchanged order was edited.
+export type PaymentSnapshotOrder = GroupableOrder & {supplierConfirmedKey?:string;_updateTime?:string};
+export function paymentSnapshotSignature(orders: PaymentSnapshotOrder[]) {
+  const values=orders.map(o=>[o.id,o._updateTime??null,o.customerName??null,o.phone??null,o.totalBani??null,o.discountBani??0,o.paid??false,o.receivedBani??null,o.status??null,o.supplierConfirmedKey??null,o.items??[]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  return JSON.stringify(values,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+}
