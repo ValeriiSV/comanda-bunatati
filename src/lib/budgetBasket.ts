@@ -8,7 +8,7 @@ export type BudgetPlan = { lines: BudgetLine[]; currentBani: number; addedBani: 
 const favoriteIds: Record<BudgetPreference, string[]> = {
   balanced: ['caju', 'migdale', 'rachitele', 'mix-4-seminte', 'mango-uscat'],
   nuts: ['caju', 'migdale', 'nuci-grecesti', 'arahide-crude', 'fistic-american'],
-  fruit: ['mango-uscat', 'rachitele', 'curmale-tunis', 'cernosliv', 'stafide-deschise'],
+  fruit: ['mango-uscat', 'rachitele', 'curmale-tunis', 'cernosliv', 'stafide-negre'],
 };
 const allowedCategories: Record<BudgetPreference, string[]> = {
   balanced: ['Nuci', 'Fructe uscate', 'Semințe', 'Mix', 'Miere'],

@@ -5,9 +5,9 @@ import {products,linePrice} from '../src/lib/products.ts';
 
 test('350 lei balanced proposal uses real catalog minimum increments and preserves budget',()=>{
  const plan=buildBudgetBasket(products,{},35000,'balanced');
- assert.deepEqual(plan.lines.map(x=>[x.product.id,x.amount,x.costBani]),[['caju',500,13000],['migdale',500,11500],['rachitele',500,10000]]);
- assert.equal(plan.totalBani,34500);
- assert.equal(plan.remainingBani,500);
+ assert.deepEqual(plan.lines.map(x=>[x.product.id,x.amount,x.costBani]),[['caju',500,13000],['migdale',500,12000],['rachitele',500,10000]]);
+ assert.equal(plan.totalBani,35000);
+ assert.equal(plan.remainingBani,0);
 });
 test('existing cart and stock caps are accounted for without overwriting items',()=>{
  const list=products.map(p=>p.id==='caju'?{...p,stockLimit:500}:p);

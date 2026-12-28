@@ -17,8 +17,8 @@ test('natural language and role boundaries',()=>{
  for(const [q,cmd] of [['Cine nu a achitat?','/datorii'],['Lista pentru furnizor','/furnizor'],['Rest de încasat','/finante']]){assert.equal(naturalIntent(q,true).command,cmd);assert.notEqual(naturalIntent(q,false).command,cmd);}
 });
 test('exact quote, amount steps, variants, units, reserve catalog, budget',()=>{
- assert.match(quoteAnswer(products,'Cât costă 500 g caju și 1 kg migdale?',false),/Total: 360 lei/);
- assert.match(quoteAnswer(products,'0,5 kg caju, 1 kg migdale',false),/Total: 360 lei/);
+ assert.match(quoteAnswer(products,'Cât costă 500 g caju și 1 kg migdale?',false),/Total: 370 lei/);
+ assert.match(quoteAnswer(products,'0,5 kg caju, 1 kg migdale',false),/Total: 370 lei/);
  assert.match(quoteAnswer(products,'250 g caju',false),/multiplu de 500 g/);
  assert.doesNotMatch(quoteAnswer(products,'500 g caju și 1 kg nimic',false),/Total:/);
  assert.match(quoteAnswer(products,'1 kg curmale',false),/Precizează varianta/);
@@ -53,7 +53,7 @@ test('actual webhook with simulated Telegram and Firestore; no production reques
  const invoke=(text,id=1,token=secret,chatType='private')=>onRequestPost({env,request:new Request('https://test.invalid/api/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':token},body:JSON.stringify({message:{text,from:{id},chat:{id,type:chatType}}})})});
  try{
   assert.equal((await invoke('500 g caju și 1 kg migdale')).status,200);
-  assert.match(outgoing.at(-1).text,/Total: 360 lei/);
+  assert.match(outgoing.at(-1).text,/Total: 370 lei/);
   await invoke('Câte kg mai lipsesc?');assert.match(outgoing.at(-1).text,/Mai lipsesc: 3 kg/);
   await invoke('Când se închide runda?');assert.match(outgoing.at(-1).text,/Mai rămân/);
   await invoke('Cât am de achitat?');assert.equal(outgoing.at(-1).protect_content,true);assert.equal(outgoing.at(-1).reply_markup.keyboard[0][0].request_contact,true);
