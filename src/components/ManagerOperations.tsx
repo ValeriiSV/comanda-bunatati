@@ -2,41 +2,48 @@ import {useEffect,useMemo,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Button} from '@/components/ui/button';
 import {listCollection,getDocument,setDocument,updateOrdersWithHistory,deleteDocument,updateDocument} from '@/lib/firebaseRest';
-import {effectiveRound,groupRoundOrders,receivedOrderBani,orderDiscountBani,supplierSignature,parseDiscountLei,stageRank,normalizedOrderPhone,type GroupableOrder} from '@/lib/orderRounds';
+import {effectiveRound,groupRoundOrders,receivedOrderBani,supplierSignature,parseDiscountLei,stageRank,normalizedOrderPhone,isPaymentOrder,paymentSnapshotSignature,type PaymentSnapshotOrder} from '@/lib/orderRounds';
+import {supplierPlan} from '@/lib/supplierPlan';
+import SellerExcelExport from '@/components/SellerExcelExport';
 type Event={action:string;at:Date|string;before?:Record<string,unknown>;after?:Record<string,unknown>};
-type Order=GroupableOrder & {supplierConfirmedKey?:string;archivedAt?:Date|null;managerHistory?:Event[]};
+type Order=PaymentSnapshotOrder & {supplierConfirmedKey?:string;archivedAt?:Date|null;managerHistory?:Event[]};
 const money=(bani:number)=>new Intl.NumberFormat('ro-MD',{minimumFractionDigits:2,maximumFractionDigits:2}).format(bani/100)+' lei';
 const activeOrders=async()=>{const [rows,schedule]=await Promise.all([listCollection('groupOrders') as Promise<Order[]>,getDocument('settings/orderSchedule')]);return {rows,roundId:String(schedule?.roundId||''),closed:schedule?.closed===true};};
 const card='rounded-[24px] border bg-white p-4 sm:p-5';
 export function SupplierPanel(){
- const [rows,setRows]=useState<Order[]>([]),[round,setRound]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState<Record<string,string>>({}),[checked,setChecked]=useState<Record<string,boolean>>({});
- const load=async()=>{setBusy(true);setError('');try{const s=await activeOrders();if(!s.roundId)throw new Error('Runda nu este configurată.');setRound(s.roundId);setRows(s.rows.filter(o=>effectiveRound(o).roundId===s.roundId));setDraft({});setChecked({});}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ const [rows,setRows]=useState<Order[]>([]),[round,setRound]=useState(''),[closed,setClosed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState<Record<string,string>>({}),[checked,setChecked]=useState<Record<string,boolean>>({}),[discounts,setDiscounts]=useState<Record<string,string>>({});
+ const load=async()=>{setBusy(true);setError('');try{const s=await activeOrders();if(!s.roundId)throw new Error('Runda nu este configurată.');setRound(s.roundId);setClosed(s.closed);setRows(s.rows.filter(o=>effectiveRound(o).roundId===s.roundId&&isPaymentOrder(o)));setDraft({});setChecked({});setDiscounts({});}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  useEffect(()=>{void load();},[]);
  const products=useMemo(()=>{const m=new Map<string,{name:string;unit:string;lines:{order:Order;index:number;amount:number}[]}>();rows.forEach(o=>(o.items||[]).forEach((i,index)=>{const unit=i.quantityUnit||'g',k=JSON.stringify([i.productId||i.productName||o.id+index,unit]);const v=m.get(k)||{name:i.productName||'Produs',unit,lines:[]};v.lines.push({order:o,index,amount:Number(i.grams)||0});m.set(k,v);}));return [...m.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name,'ro'));},[rows]);
  const confirmed=rows.length>0&&rows.every(o=>o.supplierConfirmedKey===supplierSignature(o));
- const apply=async()=>{setError('');setNotice('');if(!round||busy||!products.length)return;setBusy(true);try{
-   const s=await activeOrders();const fresh=s.rows.filter(o=>effectiveRound(o).roundId===round);
-   const sig=(a:Order[])=>JSON.stringify(a.map(o=>[o.id,supplierSignature(o),o.totalBani,o.discountBani,o.receivedBani,o.paid,o.status]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
-   if(s.roundId!==round||sig(fresh)!==sig(rows))throw new Error('Comenzile s-au schimbat. Reîncarcă și verifică din nou.');
-   if(!products.every(([k])=>checked[k]))throw new Error('Bifează toate produsele.');
-   const writes=fresh.map(o=>{
-     let changed=false;
-     const items=(o.items||[]).flatMap((i,index)=>{const old=Number(i.grams)||0;const value=draft[o.id+':'+index];const amount=value===undefined?old:value.trim()===''?NaN:Number(value);
-       if(!Number.isSafeInteger(amount)||amount<0||amount>old)throw new Error('Cantitatea trebuie să fie între 0 și cantitatea comandată.');
-       if(amount!==old)changed=true;
-       if(amount===0)return [];
-       return [{...i,grams:amount,lineTotalBani:amount===old?Number(i.lineTotalBani)||0:Math.round((Number(i.lineTotalBani)||0)*amount/old)}];
-     });
-     if(changed&&(o.paid||receivedOrderBani(o)>0||stageRank(o.status)>=3))throw new Error('Nu poți modifica o comandă achitată sau pregătită.');
-     if(changed&&!items.length)throw new Error('Pentru o comandă fără produse, folosește Șterge din Comenzi; o poți recupera din Istoric.');
-     const totalBani=changed?items.reduce((s,i)=>s+(Number(i.lineTotalBani)||0),0):Number(o.totalBani)||0;
-     if(orderDiscountBani(o)>totalBani)throw new Error('Reducerea depășește noul total. Corecteaz-o în Plăți.');
-     return {path:'groupOrders/'+o.id,data:{...(changed?{items,totalBani,packingChecks:[]}:{}),supplierConfirmedKey:supplierSignature({...o,items}),status:stageRank(o.status)<2?'Comandată furnizorului':o.status||'Comandată furnizorului'}};
-   });
-   if(!window.confirm('Confirmi disponibilitatea produselor și cantitățile? Sumele vor fi recalculate.'))return;
-   await updateOrdersWithHistory(writes,'Confirmare furnizor');await load();setNotice('Produse confirmate. Poți continua în Plăți.');
+ const plan=useMemo(()=>{try{return {result:supplierPlan(rows,draft,discounts),error:''};}catch(e){return {result:null,error:(e as Error).message};}},[rows,draft,discounts]);
+ const apply=async()=>{setError('');setNotice('');if(!round||busy||!products.length||!closed)return;setBusy(true);try{
+   const s=await activeOrders();const fresh=s.rows.filter(o=>effectiveRound(o).roundId===round&&isPaymentOrder(o));
+   if(!s.closed||s.roundId!==round||paymentSnapshotSignature(fresh)!==paymentSnapshotSignature(rows))throw new Error('Comenzile s-au schimbat. Actualizează lista și verifică din nou.');
+   if(!products.every(([k])=>checked[k]??(confirmed&&!draftHasProduct(k))))throw new Error('Bifează toate produsele.');
+   const next=supplierPlan(fresh,draft,discounts);
+   if(!next.valid)throw new Error('Corectează reducerile marcate înainte de confirmare.');
+   if(!window.confirm('Confirmi cantitățile disponibile și reducerile afișate?'+(next.removed?' '+next.removed+' comenzi fără produse vor fi arhivate, nu șterse definitiv.':'')+' Sumele vor fi recalculate.'))return;
+   await updateOrdersWithHistory(next.writes,'Confirmare furnizor și reduceri');
+   const saved=await activeOrders();
+   const savedRows=saved.rows.filter(o=>effectiveRound(o).roundId===round&&isPaymentOrder(o));
+   setRows(savedRows);setClosed(saved.closed);
+   if(saved.roundId!==round||!saved.closed||next.writes.some(w=>{
+     const id=w.path.split('/').pop(), current=savedRows.find(o=>o.id===id);
+     if(w.data.archivedAt)return !!current;
+     return !current||current.supplierConfirmedKey!==w.data.supplierConfirmedKey||
+       (w.data.totalBani!==undefined&&current.totalBani!==w.data.totalBani)||
+       (w.data.discountBani!==undefined&&current.discountBani!==w.data.discountBani);
+   }))throw new Error('Salvarea nu a putut fi verificată. Actualizează lista înainte de a continua.');
+   setDraft({});setChecked({});setDiscounts({});
+   setNotice('Cantitățile și reducerile au fost salvate. Verifică și confirmă sumele finale în Plăți.');
  }catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- return <section className="space-y-4"><div className={card}><h2 className="font-serif text-2xl">Confirmare furnizor</h2><p className="mt-2 text-sm">Verifică fiecare produs. Cantitatea 0 elimină produsul; prețul unitar original se păstrează.</p><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={()=>void load()} disabled={busy}>Actualizează</Button><Link className="underline text-sm self-center" to="/admin/comenzi">Export / editare</Link><Link className="underline text-sm self-center" to="/admin/plati">Plăți</Link></div>{confirmed&&<p className="mt-3 font-semibold text-green-700">Produse confirmate</p>}</div>{error&&<p role="alert" className="bg-red-50 p-3 rounded-xl text-red-700">{error}</p>}{notice&&<p role="status" className={card}>{notice}</p>}<div className="manager-order-grid">{products.map(([key,p])=><article key={key} className={card}><h3 className="font-semibold">{p.name}</h3><p className="text-sm text-[#74837b]">Comandat: {p.lines.reduce((s,l)=>s+l.amount,0)} {p.unit}</p>{p.lines.map(l=><label key={l.order.id+':'+l.index} className="mt-2 flex items-center justify-between gap-2 text-sm"><span>{l.order.customerName||'Client'} · {l.amount} {p.unit}</span><input type="number" min="0" max={l.amount} step="1" className="w-24 rounded-lg border p-2" disabled={busy||l.order.paid||receivedOrderBani(l.order)>0||stageRank(l.order.status)>=3} value={draft[l.order.id+':'+l.index]??String(l.amount)} onChange={e=>{setDraft(v=>({...v,[l.order.id+':'+l.index]:e.target.value}));setChecked(v=>({...v,[key]:false}));}}/></label>)}<label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={!!checked[key]} onChange={e=>setChecked(v=>({...v,[key]:e.target.checked}))}/> Verificat cu furnizorul</label></article>)}</div>{!products.length&&<p>Nu există produse în rundă.</p>}<Button className="w-full bg-[#173d2c]" disabled={busy||!products.length||!products.every(([k])=>checked[k])} onClick={()=>void apply()}>Confirmă produsele și cantitățile</Button></section>;
+ const draftHasProduct=(key:string)=>products.find(([k])=>k===key)?.[1].lines.some(l=>draft[l.order.id+':'+l.index]!==undefined);
+ return <section className="space-y-4"><div className={card}><h2 className="font-serif text-2xl">3. Furnizor · disponibilitate</h2><p className="mt-2 text-sm">Descarcă lista Excel pentru furnizor. După răspuns, corectează cantitățile și reducerile individuale mai jos. Cantitatea 0 elimină produsul din comandă.</p><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={()=>{if(!Object.keys(draft).length&&!Object.keys(discounts).length||window.confirm('Renunți la modificările nesalvate?'))void load()}} disabled={busy}>Actualizează</Button>{rows.length>0&&closed&&!Object.keys(draft).length&&!Object.keys(discounts).length&&<SellerExcelExport selectedMonth={effectiveRound(rows[0]).roundMonth} selectedRoundId={round}/>}<Link className="underline text-sm self-center" to="/admin/reduceri">Reducerile inițiale</Link></div>{!closed&&<p className="mt-3 text-sm text-red-700">Închide comenzile noi înainte de confirmarea furnizorului.</p>}{confirmed&&<p className="mt-3 font-semibold text-green-700">Produse confirmate anterior · poți corecta și reconfirma</p>}</div>{error&&<p role="alert" className="bg-red-50 p-3 rounded-xl text-red-700">{error}</p>}{notice&&<p role="status" className={card}>{notice}</p>}<div className="manager-order-grid">{products.map(([key,p])=><article key={key} className={card}><h3 className="font-semibold">{p.name}</h3><p className="text-sm text-[#74837b]">Comandat: {p.lines.reduce((s,l)=>s+l.amount,0)} {p.unit}</p>{p.lines.map(l=><label key={l.order.id+':'+l.index} className="mt-2 flex items-center justify-between gap-2 text-sm"><span>{l.order.customerName||'Client'} · {l.amount} {p.unit}</span><input type="number" min="0" max={l.amount} step="1" className="w-24 rounded-lg border p-2" disabled={busy||!closed||l.order.paid||receivedOrderBani(l.order)>0||stageRank(l.order.status)>=3} value={draft[l.order.id+':'+l.index]??String(l.amount)} onChange={e=>{setDraft(v=>({...v,[l.order.id+':'+l.index]:e.target.value}));setChecked(v=>({...v,[key]:false}));}}/></label>)}<label className="mt-3 flex items-center gap-2"><input type="checkbox" disabled={busy||!closed} checked={checked[key]??(confirmed&&!draftHasProduct(key))} onChange={e=>setChecked(v=>({...v,[key]:e.target.checked}))}/> Verificat cu furnizorul</label></article>)}</div>{!products.length&&<p>Nu există produse în rundă.</p>}
+ <div className={card}><h2 className="font-serif text-xl font-semibold">Reducerile după răspunsul furnizorului</h2><p className="text-sm mt-1">Reducerea salvată rămâne propusă, dar o poți modifica aici. Cantitățile și reducerile se salvează împreună.</p>{plan.error&&<p role="alert" className="text-red-700">{plan.error}</p>}<div className="manager-payment-grid mt-3">{plan.result?.groups.map(g=><div key={g.key} className="rounded-2xl border p-3 space-y-2"><strong>{g.entries[0].customerName||'Client'}</strong><p className="text-sm">Produse disponibile: {money(g.grossBani)}</p><label className="block text-xs font-semibold">Reducere (lei)<input inputMode="decimal" className="mt-1 w-full rounded-xl border p-2" disabled={busy||!closed||g.entries.every(o=>o.paid||receivedOrderBani(o)>0)} value={discounts[g.key]??(g.priorDiscountBani/100).toFixed(2)} onChange={e=>setDiscounts(v=>({...v,[g.key]:e.target.value}))}/></label>{g.error?<p role="alert" className="text-xs text-red-700">{g.error}</p>:<p className="font-semibold">Total final: {money(g.finalBani!)}</p>}</div>)}</div></div>
+ {plan.result?.removed? <p className="text-sm text-amber-700">{plan.result.removed} comenzi fără produse vor fi arhivate la confirmare.</p>:null}
+ <Button className="w-full bg-[#173d2c]" disabled={busy||!closed||!products.length||!plan.result?.valid||!products.every(([k])=>checked[k]??(confirmed&&!draftHasProduct(k)))} onClick={()=>void apply()}>Salvează cantitățile și reducerile · confirmă furnizorul</Button>
+ {confirmed&&!Object.keys(draft).length&&!Object.keys(discounts).length&&<Link className="block text-center underline" to="/admin/plati">Continuă la sumele finale și Telegram →</Link>}</section>;
 }
 export function ClientsPanel(){
  const [rows,setRows]=useState<Order[]>([]),[query,setQuery]=useState(''),[error,setError]=useState('');

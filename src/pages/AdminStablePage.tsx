@@ -578,7 +578,8 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
   {section === 'packing' && <PackingModePanel />}
   {section === 'campaign' && <><ViberCampaignPanel /><SmartViberPanel/></>}
 
-  {section === 'payments' && <><RoundPaymentPanel onClosed={loadAll}/><section className="rounded-[24px] border border-[#cfe0cf] bg-white p-5 sm:p-6">
+  {section === 'discounts' && <RoundPaymentPanel onClosed={loadAll} discountsOnly/>}
+  {section === 'payments' && <><RoundPaymentPanel onClosed={loadAll}/><details className="rounded-[24px] border border-[#cfe0cf] bg-white p-5 sm:p-6" open={!collectorPaymentLink}><summary className="cursor-pointer font-semibold">Configurare MIA</summary><section className="mt-4">
     <div className="flex items-start gap-4">
       <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#e8f0e2]"><WalletCards className="size-5" /></span>
       <div>
@@ -598,7 +599,7 @@ export default function AdminStablePage({ section = 'dashboard' }: { section?: A
       <div><p className="text-sm font-semibold">{collectorName || 'Beneficiar MIA'}</p><p className="text-xs text-[#74837b]">{collectorPhone || 'Numărul MIA nu este setat'}</p></div>
       <Button type="button" onClick={saveMiaCollector} disabled={busy || !collectorPhone.trim()} className="bg-[#173d2c]"><Save /> Salvează MIA</Button>
     </div>
-  </section></>}
+  </section></details></>}
 
   {section === 'orders' && <><section className="rounded-[22px] border bg-white p-4">
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

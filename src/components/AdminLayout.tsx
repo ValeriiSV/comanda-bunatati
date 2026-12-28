@@ -26,60 +26,56 @@ export type AdminSection =
   | 'schedule'
   | 'campaign'
   | 'telegram'
-  | 'payments'
+  | 'payments' | 'discounts'
   | 'settings' | 'supplier' | 'clients' | 'finance' | 'history';
 
 const navScrollKey = 'bunatati-manager-sidebar-scroll-v1';
 
 const navigationGroups = [
-  { id:'overview', label:'Privire generală', items:[
+  { id:'overview', label:'Acasă', items:[
     { section:'dashboard', to:'/admin', label:'Dashboard', icon:LayoutDashboard, end:true },
   ]},
-  { id:'round', label:'Runda de comandă', items:[
-    { section:'schedule', to:'/admin/program', label:'Program și termen', icon:CalendarClock },
-    { section:'goals', to:'/admin/praguri', label:'Praguri colective', icon:Target },
+  { id:'round', label:'Fluxul rundei', items:[
+    { section:'schedule', to:'/admin/program', label:'1 · Rundă', icon:CalendarClock },
+    { section:'orders', to:'/admin/comenzi', label:'Comenzi și Excel', icon:ShoppingBag },
+    { section:'discounts', to:'/admin/reduceri', label:'2 · Reduceri', icon:WalletCards },
+    { section:'supplier', to:'/admin/furnizor', label:'3 · Furnizor', icon:ClipboardCheck },
+    { section:'payments', to:'/admin/plati', label:'4 · Achitare / MIA', icon:WalletCards },
+    { section:'packing', to:'/admin/pregatire', label:'5 · Pregătire și predare', icon:ScanLine },
   ]},
-  { id:'operations', label:'Operațiuni', items:[
-    { section:'orders', to:'/admin/comenzi', label:'Comenzi', icon:ShoppingBag },
-    { section:'supplier', to:'/admin/furnizor', label:'Furnizor', icon:ClipboardCheck },
-    { section:'packing', to:'/admin/pregatire', label:'Pregătire & ridicare', icon:ScanLine },
-    { section:'clients', to:'/admin/clienti', label:'Clienți', icon:Users },
-  ]},
-  { id:'catalog', label:'Catalog', items:[
+  { id:'catalog', label:'Catalog și comunicare', items:[
     { section:'products', to:'/admin/produse', label:'Produse', icon:Package },
-  ]},
-  { id:'communication', label:'Comunicare', items:[
+    { section:'goals', to:'/admin/praguri', label:'Praguri colective', icon:Target },
     { section:'campaign', to:'/admin/viber', label:'Campanie Viber', icon:MessageCircle },
     { section:'telegram', to:'/admin/telegram', label:'Telegram', icon:Send },
   ]},
-  { id:'finance', label:'Finanțe', items:[
-    { section:'payments', to:'/admin/plati', label:'Plăți / MIA', icon:WalletCards },
+  { id:'system', label:'Administrare', items:[
+    { section:'clients', to:'/admin/clienti', label:'Clienți', icon:Users },
     { section:'finance', to:'/admin/finante', label:'Reconciliere', icon:BarChart3 },
-  ]},
-  { id:'system', label:'Sistem', items:[
     { section:'history', to:'/admin/istoric', label:'Istoric', icon:History },
     { section:'settings', to:'/admin/setari', label:'Setări', icon:Settings },
   ]},
 ] as const;
 
 const railKey = 'bunatati-manager-compact-v1';
-const groupKey = 'bunatati-manager-groups-v1';
+const groupKey = 'bunatati-manager-groups-v2';
 function readCollapsed(): string[] {
-  try { const value=JSON.parse(localStorage.getItem(groupKey)||'[]'); return Array.isArray(value)?value.filter(v=>typeof v==='string'):[]; }
+  try { const value=JSON.parse(localStorage.getItem(groupKey)||'["catalog","system"]'); return Array.isArray(value)?value.filter(v=>typeof v==='string'):[]; }
   catch { return []; }
 }
 
 const sectionCopy: Record<AdminSection, { eyebrow: string; title: string; description: string }> = {
   dashboard: { eyebrow: 'Privire de ansamblu', title: 'Dashboard', description: 'Cifrele importante și starea rundei curente.' },
   orders: { eyebrow: 'Administrare', title: 'Comenzi', description: 'Editează comenzile și descarcă exporturile.' },
-  packing: { eyebrow: 'Operațiuni', title: 'Pregătire & ridicare', description: 'Pregătește comenzile, scanează QR și marchează predarea.' },
+  packing: { eyebrow: 'Pasul 5', title: 'Pregătire & ridicare', description: 'Pregătește comenzile, scanează QR și marchează predarea.' },
   products: { eyebrow: 'Catalog', title: 'Produse', description: 'Adaugă, modifică sau ascunde produsele din catalog.' },
   goals: { eyebrow: 'Catalog', title: 'Praguri colective', description: 'Setează pragul informativ în kilograme pentru rundă.' },
-  schedule: { eyebrow: 'Runda de comandă', title: 'Program și termen', description: 'Deschide sau închide runda și configurează termenul.' },
+  schedule: { eyebrow: 'Pasul 1', title: 'Rundă', description: 'Deschide runda și oprește comenzile la termen.' },
   campaign: { eyebrow: 'Comunicare', title: 'Campanie Viber', description: 'Generează și distribuie mesajul rundei în grupul colegilor.' },
   telegram: { eyebrow:'Comunicare', title:'Telegram', description:'Configurarea botului și notificările pentru colegi.' },
-  payments: { eyebrow: 'Încasări', title: 'Plăți și MIA', description: 'Unicul loc pentru beneficiarul și datele de plată MIA.' },
-  supplier: {eyebrow:'Operațiuni',title:'Furnizor',description:'Verifică disponibilitatea și cantitățile.'},
+  discounts: { eyebrow: 'Pasul 2', title: 'Reduceri individuale', description: 'Introdu reducerile în lei, înainte de răspunsul furnizorului.' },
+  payments: { eyebrow: 'Pasul 4', title: 'Achitare și MIA', description: 'Verifică sumele finale, trimite în Telegram și înregistrează plățile.' },
+  supplier: {eyebrow:'Pasul 3',title:'Furnizor',description:'Confirmă cantitățile disponibile și corectează reducerile.'},
   clients: {eyebrow:'Clienți',title:'Baza de clienți',description:'Istoricul comenzilor și reducerilor.'},
   finance: {eyebrow:'Finanțe',title:'Reconciliere',description:'Încasări, costuri și diferențe.'},
   history: {eyebrow:'Sistem',title:'Istoric',description:'Modificări și recuperarea comenzilor arhivate.'},
@@ -155,9 +151,9 @@ export default function AdminLayout({
     return () => { media.removeEventListener('change', sync); window.removeEventListener('appinstalled', sync); };
   }, []);
   const mobileTabs = [
-    { section: 'dashboard', to: '/admin', label: 'Acasă', icon: LayoutDashboard },
-    { section: 'orders', to: '/admin/comenzi', label: 'Comenzi', icon: ShoppingBag },
-    { section: 'packing', to: '/admin/pregatire', label: 'Ridicare', icon: ScanLine },
+    { section: 'schedule', to: '/admin/program', label: 'Rundă', icon: CalendarClock },
+    { section: 'discounts', to: '/admin/reduceri', label: 'Reduceri', icon: WalletCards },
+    { section: 'supplier', to: '/admin/furnizor', label: 'Furnizor', icon: ClipboardCheck },
     { section: 'payments', to: '/admin/plati', label: 'Plăți', icon: WalletCards },
   ] as const;
   const secondaryGroups = navigationGroups.map(group => ({
@@ -242,7 +238,7 @@ export default function AdminLayout({
         </div>
       </div>
       <nav className="manager-tabbar lg:hidden" aria-label="Navigare rapidă">
-        {mobileTabs.map(tab => { const Icon = tab.icon; return <NavLink key={tab.section} to={tab.to} end={tab.section === 'dashboard'} className={({isActive}) => 'manager-tab ' + (isActive ? 'manager-tab-active' : '')}><span><Icon size={22}/></span><small>{tab.label}</small></NavLink>; })}
+        {mobileTabs.map(tab => { const Icon = tab.icon; return <NavLink key={tab.section} to={tab.to} end className={({isActive}) => 'manager-tab ' + (isActive ? 'manager-tab-active' : '')}><span><Icon size={22}/></span><small>{tab.label}</small></NavLink>; })}
         <button type="button" className={'manager-tab ' + (secondaryActive || moreOpen ? 'manager-tab-active' : '')} aria-expanded={moreOpen} aria-controls="manager-menu-dialog" aria-haspopup="dialog" onClick={event => {menuTrigger.current = event.currentTarget;setMoreOpen(true);}}><span><Menu size={22}/></span><small>Meniu</small></button>
       </nav>
       <dialog id="manager-menu-dialog" ref={menuDialog} className="manager-overlay"

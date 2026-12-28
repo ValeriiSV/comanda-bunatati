@@ -37,7 +37,7 @@ async function readSnapshot(selectedRoundId?: string): Promise<Snapshot> {
   };
 }
 
-export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promise<void> }) {
+export default function RoundPaymentPanel({ onClosed, discountsOnly=false }: { onClosed?: () => Promise<void>; discountsOnly?:boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -63,7 +63,10 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
   const pendingCount = Object.keys(drafts).length;
   const previewDiscount = previews.reduce((sum,g)=>sum+g.discountBani,0);
   const previewTotal = previews.reduce((sum,g)=>sum+g.totalBani,0);
-  const validDrafts = pendingCount>0 && Object.keys(drafts).every(key=>groups.some(g=>g.key===key&&!g.paid&&previewGroupDiscount(g,drafts[key]).valid));
+  const canEdit = (g:typeof groups[number]) => !!snapshot?.closed && g.entries.some(o=>!o.paid&&receivedOrderBani(o)===0);
+  const supplierReady = !!snapshot?.orders.length && snapshot.orders.every(o=>o.supplierConfirmedKey===supplierSignature(o));
+  const canReceive = !!snapshot?.closed && (snapshot.roundId!==snapshot.activeRoundId||snapshot.released);
+  const validDrafts = pendingCount>0 && Object.keys(drafts).every(key=>groups.some(g=>g.key===key&&canEdit(g)&&previewGroupDiscount(g,drafts[key]).valid));
   const payable = groups.filter(g => g.totalBani > g.paidBani);
   const message = snapshot && prepared && snapshot.closed && snapshot.paymentLink && payable.length ? [
     '🥜 Bunătăți împreună cu Valera', snapshot.label, '',
@@ -76,17 +79,17 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
 
   const signature = (s: Snapshot) => paymentSnapshotSignature(s.orders);
   const saveDiscount = async (keys: string[]) => {
-    if (!snapshot || busy || !keys.length) return;
+    if (!snapshot || busy || !keys.length || !snapshot.closed) return;
     setBusy(true); setError(''); setPrepared(false); setNotice('');
     try {
       const fresh = await readSnapshot(snapshot.roundId);
       const currentGroups = groupRoundOrders(fresh.orders);
-      if (fresh.roundId !== snapshot.roundId || keys.some(key=>{const before=groups.find(g=>g.key===key),after=currentGroups.find(g=>g.key===key);return !before||!after||paymentSnapshotSignature(before.entries)!==paymentSnapshotSignature(after.entries);})) {
+      if (!fresh.closed || fresh.roundId !== snapshot.roundId || keys.some(key=>{const before=groups.find(g=>g.key===key),after=currentGroups.find(g=>g.key===key);return !before||!after||paymentSnapshotSignature(before.entries)!==paymentSnapshotSignature(after.entries);})) {
         setSnapshot(fresh); throw new Error('Lista s-a modificat. Verifică reducerile introduse și salvează din nou.');
       }
       const changed = keys.flatMap(key=>{
         const group=currentGroups.find(g=>g.key===key);
-        if (!group || group.paid || drafts[key]===undefined) throw new Error('Reducerea nu poate fi modificată pentru această comandă.');
+        if (!group || !group.entries.some(o=>!o.paid&&receivedOrderBani(o)===0) || drafts[key]===undefined) throw new Error('Reducerea nu poate fi modificată pentru această comandă.');
         const value=parseDiscountLei(drafts[key]);
         if (value===null) throw new Error('Introdu o reducere validă în lei, cu maximum 2 zecimale.');
         return allocateGroupDiscount(group.entries,value).filter(u=>orderDiscountBani(group.entries.find(o=>o.id===u.id)!)!==u.discountBani);
@@ -112,7 +115,7 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
       if (!group || !previous || fresh.roundId!==snapshot.roundId || paymentSnapshotSignature(group.entries)!==paymentSnapshotSignature(previous.entries)) {
         setSnapshot(fresh);throw new Error('Lista s-a modificat. Verifică din nou înainte de confirmare.');
       }
-      if(!fresh.closed) throw new Error('Închide runda înainte de confirmarea încasărilor.');
+      if(!fresh.closed || (mode!=='reset'&&fresh.roundId===fresh.activeRoundId&&!fresh.released)) throw new Error('Confirmă sumele finale înainte de înregistrarea încasărilor.');
       const addition=mode==='partial'?parseDiscountLei(receiptDrafts[key]||''):0;
       if(addition===null||mode==='partial'&&addition<=0)throw new Error('Introdu suma transferului primit.');
       const target=mode==='reset'?0:mode==='full'?group.totalBani:group.paidBani+addition;
@@ -176,12 +179,12 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4"><div><p className="text-xs text-white/70">Total inițial</p><strong>{money(total+discountTotal)} lei</strong></div><div><p className="text-xs text-white/70">Reduceri</p><strong>{money(previewDiscount)} lei</strong></div><div><p className="text-xs text-white/70">Total final</p><strong>{money(previewTotal)} lei</strong></div><div><p className="text-xs text-white/70">Achitat</p><strong>{money(paid)} lei</strong></div></div>
       {pendingCount>0&&<p role="status" className="mt-3 rounded-xl bg-white/15 p-2 text-xs">Previzualizare · {pendingCount} modificări nesalvate. Totalul salvat: {money(total)} lei. {!validDrafts&&'Verifică valorile reducerilor.'}</p>}
     </div>
-    {snapshot&&snapshot.roundId===snapshot.activeRoundId&&<div className="space-y-2 rounded-2xl border bg-white p-3 text-sm"><p className="font-semibold">Fluxul rundei</p><p>{snapshot.closed?'✅':'○'} 1. Comenzi noi oprite <Link className="underline" to="/admin/program">Program</Link></p><p>{snapshot.orders.length>0&&snapshot.orders.every(o=>o.supplierConfirmedKey===supplierSignature(o))?'✅':'○'} 2. Cantități confirmate cu furnizorul <Link className="underline" to="/admin/furnizor">Furnizor</Link></p><p>{snapshot.released&&!pendingCount?'✅':'○'} 3. Reduceri individuale și sume finale</p><p>4. Trimite sumele individuale în Telegram (doar la comanda ta)</p></div>}
+    {snapshot&&snapshot.roundId===snapshot.activeRoundId&&<div className="rounded-2xl border bg-white p-3 text-sm space-y-2"><p className="font-semibold">{discountsOnly?'Reducerile rămân editabile':'Verificare înainte de achitare'}</p><p>{snapshot.closed?'✅':'○'} 1. Comenzi noi oprite <Link className="underline" to="/admin/program">Rundă</Link></p><p>2. Reduceri individuale {discountsOnly?'(aici)':<Link className="underline" to="/admin/reduceri">Editează</Link>}</p><p>{supplierReady?'✅':'○'} 3. Cantități disponibile <Link className="underline" to="/admin/furnizor">Furnizor</Link></p><p>{snapshot.released&&!pendingCount?'✅':'○'} 4. Confirmă sumele, apoi trimite în Telegram</p>{!snapshot.closed&&<p className="text-red-700">Închide runda înainte de salvarea reducerilor.</p>}</div>}
     {error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-2xl bg-[#e8f3df] p-3 text-sm">{notice}</p>}
     <div className="rounded-[24px] border bg-white p-4">
-      <div className="flex items-center justify-between gap-2"><h2 className="font-serif text-xl font-semibold">Lista de achitare</h2><Button variant="outline" onClick={()=>{if(!pendingCount||window.confirm('Reîncarci fără a salva reducerile?'))void load();}} disabled={busy}><RefreshCw/> Actualizează</Button></div>
-      <p className="mt-2 text-xs text-[#74837b]">O singură poziție per telefon și rundă. Plățile deja înregistrate se scad. Reducerile se calculează imediat; salvează-le înainte de distribuire.</p>
+      <div className="flex items-center justify-between gap-2"><h2 className="font-serif text-xl font-semibold">{discountsOnly?'Reduceri pe coleg':'Lista de achitare'}</h2><Button variant="outline" onClick={()=>{if(!pendingCount||window.confirm('Reîncarci fără a salva reducerile?'))void load();}} disabled={busy}><RefreshCw/> Actualizează</Button></div>
+      <p className="mt-2 text-xs text-[#74837b]">O singură poziție per telefon și rundă. Plățile deja înregistrate se scad. Reducerile se recalculează imediat și rămân modificabile înainte și după furnizor. Salvează înainte de a continua.</p>
       {pendingCount>0&&<Button type="button" className="mt-3 w-full bg-[#173d2c]" disabled={busy||!validDrafts} onClick={()=>void saveDiscount(Object.keys(drafts))}>Salvează toate reducerile ({pendingCount})</Button>}
       <div className="manager-payment-grid mt-4">{groups.map(g=>{
         const draft=drafts[g.key];
@@ -190,22 +193,22 @@ export default function RoundPaymentPanel({ onClosed }: { onClosed?: () => Promi
         return <div key={g.key} className="min-w-0 space-y-3 rounded-2xl border bg-[#f7faf4] p-4">
           <div className="flex justify-between gap-2"><strong className="break-words">{g.entries[0].customerName || 'Client'}</strong><span className="text-xs text-[#74837b]">{g.paid ? 'Achitat integral' : g.paidBani ? `Achitat: ${money(g.paidBani)} lei` : 'Neachitat'}</span></div>
           <div className="grid grid-cols-3 gap-2 text-xs"><div>Total inițial<strong className="block text-sm">{money(g.grossBani)} lei</strong></div><div>Reducere<strong className="block text-sm text-[#315b32]">−{money(preview.discountBani)} lei</strong></div><div>Total final<strong className="block text-sm">{money(preview.totalBani)} lei</strong></div></div>
-          <div className="manager-pay-actions"><label className="min-w-0 flex-1 text-xs font-semibold">Reducere (lei)<input className="mt-1 h-11 w-full rounded-xl border bg-[#f7faf4] px-3 text-base" inputMode="decimal" value={draft ?? (g.discountBani/100).toFixed(2)} disabled={busy||g.paid} onChange={e=>{setPrepared(false);setDrafts(prev=>({...prev,[g.key]:e.target.value}));}}/></label><Button type="button" variant="outline" disabled={busy||g.paid||draft===undefined||!valid} onClick={()=>void saveDiscount([g.key])}>Salvează</Button>{draft!==undefined&&<Button type="button" variant="ghost" disabled={busy} onClick={()=>setDrafts(prev=>{const next={...prev};delete next[g.key];return next;})}>Anulează</Button>}</div>
+          <div className="manager-pay-actions"><label className="min-w-0 flex-1 text-xs font-semibold">Reducere (lei)<input className="mt-1 h-11 w-full rounded-xl border bg-[#f7faf4] px-3 text-base" inputMode="decimal" value={draft ?? (g.discountBani/100).toFixed(2)} disabled={busy||!canEdit(g)} onChange={e=>{setPrepared(false);setDrafts(prev=>({...prev,[g.key]:e.target.value}));}}/></label><Button type="button" variant="outline" disabled={busy||!canEdit(g)||draft===undefined||!valid} onClick={()=>void saveDiscount([g.key])}>Salvează</Button>{draft!==undefined&&<Button type="button" variant="ghost" disabled={busy} onClick={()=>setDrafts(prev=>{const next={...prev};delete next[g.key];return next;})}>Anulează</Button>}</div>
           {!valid&&<p className="text-xs text-red-600">Reducere permisă: {money(locked)} – {money(max)} lei.</p>}
-          {g.paid&&<p className="text-xs text-[#74837b]">Reducerea este blocată pentru plata deja înregistrată.</p>}
+          {snapshot?.closed&&!canEdit(g)&&<p className="text-xs text-[#74837b]">Reducerea este blocată pentru comenzile cu plăți deja înregistrate.</p>}
           <p className="text-sm font-semibold text-[#173d2c]">Rest de achitat: {money(preview.remainingBani)} lei {draft!==undefined&&valid&&<span className="ml-2 text-xs font-normal">Nesalvat · salvat: {money(g.totalBani-g.paidBani)} lei</span>}</p>
-          {!g.paid&&<div className="manager-pay-actions"><label className="text-xs font-semibold">Transfer primit (lei)<input inputMode="decimal" className="mt-1 h-11 w-full rounded-xl border bg-white px-3" value={receiptDrafts[g.key]||''} onChange={e=>setReceiptDrafts(prev=>({...prev,[g.key]:e.target.value}))}/></label><Button disabled={busy||!snapshot?.closed||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'partial')}>Înregistrează suma</Button></div>}
-          {!g.paid&&<Button className="w-full" disabled={busy||!snapshot?.closed||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'full')}><CheckCircle2/> Confirmă integral</Button>}
-          {g.paidBani>0&&<Button variant="outline" className="w-full" disabled={busy||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'reset')}>Anulează încasările</Button>}
+          {!discountsOnly&&canReceive&&!g.paid&&<div className="manager-pay-actions"><label className="text-xs font-semibold">Transfer primit (lei)<input inputMode="decimal" className="mt-1 h-11 w-full rounded-xl border bg-white px-3" value={receiptDrafts[g.key]||''} onChange={e=>setReceiptDrafts(prev=>({...prev,[g.key]:e.target.value}))}/></label><Button disabled={busy||!snapshot?.closed||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'partial')}>Înregistrează suma</Button></div>}
+          {!discountsOnly&&canReceive&&!g.paid&&<Button className="w-full" disabled={busy||!snapshot?.closed||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'full')}><CheckCircle2/> Confirmă integral</Button>}
+          {!discountsOnly&&g.paidBani>0&&<Button variant="outline" className="w-full" disabled={busy||Object.keys(drafts).length>0} onClick={()=>void changePayment(g.key,'reset')}>Anulează încasările</Button>}
         </div>;
       })}</div>
       {!groups.length && <p className="py-4 text-sm text-[#74837b]">Nu există comenzi în runda curentă.</p>}
-      <Button className="mt-4 h-auto min-h-12 w-full whitespace-normal bg-[#173d2c] py-3" disabled={busy || !snapshot || !snapshot.closed || !groups.length || !snapshot.paymentLink || snapshot.roundId!==snapshot.activeRoundId || Object.keys(drafts).length>0} onClick={()=>void prepare()}><CheckCircle2/> {snapshot?.released?'Reconfirmă sumele finale':'Confirmă sumele finale pentru achitare'}</Button>
-      {snapshot && snapshot.roundId!==snapshot.activeRoundId && <p className="mt-3 text-xs text-[#74837b]">Rundă istorică: poți gestiona achitările, dar nu genera un nou anunț pentru runda activă.</p>}
-      {snapshot && !snapshot.paymentLink && <p className="mt-3 text-xs text-[#a15328]">Pentru distribuire, configurează mai jos linkul MIA oficial. Nu folosim un link implicit.</p>}
+      {discountsOnly ? <div className="mt-4 flex flex-wrap gap-3">{pendingCount>0?<p className="text-sm text-amber-700">Salvează reducerile înainte de a continua.</p>:<><Link className="underline" to="/admin/comenzi">Descarcă Excelul furnizorului</Link><Link className="underline" to="/admin/furnizor">Continuă la furnizor →</Link></>}</div> : <Button className="mt-4 h-auto min-h-12 w-full whitespace-normal bg-[#173d2c] py-3" disabled={busy || !snapshot || !snapshot.closed || !groups.length || !snapshot.paymentLink || !supplierReady || snapshot.roundId!==snapshot.activeRoundId || Object.keys(drafts).length>0} onClick={()=>void prepare()}><CheckCircle2/> {snapshot?.released?'Reconfirmă sumele finale':'Confirmă sumele finale pentru achitare'}</Button>}
+      {!discountsOnly&&snapshot && snapshot.roundId!==snapshot.activeRoundId && <p className="mt-3 text-xs text-[#74837b]">Rundă istorică: poți gestiona achitările, dar nu genera un nou anunț pentru runda activă.</p>}
+      {!discountsOnly&&snapshot && !snapshot.paymentLink && <p className="mt-3 text-xs text-[#a15328]">Pentru distribuire, configurează mai jos linkul MIA oficial. Nu folosim un link implicit.</p>}
     </div>
-    {snapshot?.released&&snapshot.roundId===snapshot.activeRoundId&&!pendingCount&&<TelegramNotices key={snapshot.releaseHash} paymentOnly/>}
-    {prepared && snapshot && <div className="space-y-4 rounded-[24px] border bg-white p-4">
+    {!discountsOnly&&snapshot?.released&&snapshot.roundId===snapshot.activeRoundId&&!pendingCount&&<TelegramNotices key={snapshot.releaseHash} paymentOnly/>}
+    {!discountsOnly&&prepared && snapshot && <div className="space-y-4 rounded-[24px] border bg-white p-4">
       <h2 className="font-serif text-xl font-semibold">Mesaj pentru grupul Viber</h2>
       {message ? <><textarea aria-label="Mesaj de achitare" readOnly value={message} className="min-h-64 w-full rounded-2xl border bg-[#f7faf4] p-3 text-sm leading-6"/><div className="flex flex-wrap gap-2"><Button onClick={()=>void share()} className="bg-[#173d2c]"><Share2/> Distribuie în Viber</Button><Button variant="outline" onClick={()=>void copy()}><ClipboardCopy/> Copiază mesajul</Button></div><p className="text-xs text-[#74837b]">Alege grupul Viber din meniul iOS. Verifică lista din nou dacă ai modificat comenzi după confirmare.</p>
       <a href={snapshot.paymentLink} target="_blank" rel="noreferrer" className="block break-all text-sm font-semibold underline">Verifică linkul MIA</a>

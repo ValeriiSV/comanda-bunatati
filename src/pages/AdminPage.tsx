@@ -17,6 +17,7 @@ const sectionByPath: Record<string, AdminSection> = {
   '/admin/viber': 'campaign',
   '/admin/telegram': 'telegram',
   '/admin/plati': 'payments',
+  '/admin/reduceri': 'discounts',
   '/admin/furnizor': 'supplier',
   '/admin/clienti': 'clients',
   '/admin/finante': 'finance',
